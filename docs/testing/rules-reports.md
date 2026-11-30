@@ -1,5 +1,5 @@
 ---
-tags: "@tag:part-of-speech @tag:word-forms @tag:import @tag:source-db @tag:wiktionary"
+tags: "@tag:part-of-speech @tag:word-forms @tag:import @tag:source-db @tag:wiktionary @tag:word-roots"
 ---
 
 # Прогоны правил на исходной базе
@@ -21,6 +21,7 @@ tags: "@tag:part-of-speech @tag:word-forms @tag:import @tag:source-db @tag:wikti
 | `./gradlew :importer:runNounForms` | порождённый родительный падеж против выписанного в словаре | **96,8 %** при 1,9 варианта на слово |
 | `./gradlew :importer:runVerbForms` | порождённое настоящее время против выписанного | **91,6 %** при 2,49 варианта |
 | `./gradlew :importer:runWiktionaryAccents` | ударения викисловаря против нашей базы: покрытие, то же ли слово, совпадение с выписанными и с тоном основы; аргументы — слова для подробного показа | выписанные словоформы **96,4 %**, тон основы **98,6 %**; разбор — [wiktionary.md](../implementation/wiktionary.md), «Сверка с нашей базой» |
+| `./gradlew :importer:runRootCoverage` | связь слов с другими языками: что лежит в `word_root` по видам и источникам, сколько слов связь в викисловаре имеет и выдерживает ли сверку заглавного ударения, сколько осталось без связи | со связью **9,3 %** слов базы; разбор — [word-roots-sources.md](../implementation/word-roots-sources.md), «Отчёт о покрытии» |
 | `./gradlew :importer:runAdjectiveForms` | сколько форм родов есть готовыми и что добирают правила | формы выписаны у 7 615 статей из 7 685; правила как запасной ход — 96,0 % |
 
 Прогон, который сверяет словарь не с исходной базой, а с живым текстом, живёт на

@@ -87,6 +87,15 @@ tasks.register<JavaExec>("wiktionaryRoots") {
     mustRunAfter("migrate", "wiktionaryAccents")
 }
 
+// Отчёт о покрытии связями с другими языками: что в word_root, потолок викисловаря, остаток для модели.
+tasks.register<JavaExec>("runRootCoverage") {
+    group = "application"
+    description = "Считает покрытие слов связью с другими языками, ничего не меняя"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.RootCoverageReport"
+    maxHeapSize = "2g"
+}
+
 // Часть речи из викисловаря словам, у которых правила её не определили — до записи ударений.
 tasks.register<JavaExec>("wiktionaryPartsOfSpeech") {
     group = "application"
