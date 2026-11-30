@@ -86,7 +86,28 @@ tasks.register<JavaExec>("wiktionaryRoots") {
     maxHeapSize = "2g"
     mustRunAfter("migrate", "wiktionaryAccents")
     // Уборка прошлого прогона снимает все связи WIKTIONARY, и уроков тоже — урок пишется заново.
-    finalizedBy("lessonFindings")
+    // Русский викисловарь сверяет свои строки с этими, поэтому пересчитывается следом.
+    finalizedBy("lessonFindings", "ruWiktionaryRoots")
+}
+
+// Выписка южнославянских статей и шаблонов этимологии из выгрузки русского викисловаря (lev-64).
+tasks.register<JavaExec>("ruWiktionaryExtract") {
+    group = "application"
+    description = "Выписывает южнославянские статьи и шаблоны этимологии русского викисловаря в .data/wiktionary"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.RuWiktionaryExtract"
+    maxHeapSize = "1g"
+}
+
+// Связь с русским словом и праформами из русского викисловаря — после англоязычного (этап 16, lev-64).
+tasks.register<JavaExec>("ruWiktionaryRoots") {
+    group = "application"
+    description = "Записывает в word_root русское слово и праформы из этимологии русского викисловаря"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.RuWiktionaryRoots"
+    maxHeapSize = "2g"
+    // Повтор связи, уже записанной другим источником, узнаётся по чужим строкам — они должны быть на месте.
+    mustRunAfter("migrate", "wiktionaryRoots", "lessonFindings")
 }
 
 // Отчёт о покрытии связями с другими языками: что в word_root, потолок викисловаря, остаток для модели.

@@ -34,8 +34,9 @@ import java.util.stream.Collectors;
  * <p>Запуск после переноса: {@code ./gradlew :importer:migrate :importer:wiktionaryRoots};
  * выписки готовит {@code :importer:wiktionaryExtract}. Шаг повторяем: сначала снимает
  * записанное прошлым прогоном, потом пишет заново. Записи HJP и исходной базы остаются, а
- * связи уроков с тем же источником возвращает {@code :importer:lessonFindings} — Gradle зовёт
- * его тем же запуском ({@code finalizedBy}), как у ударений.
+ * связи уроков с тем же источником и связи русского викисловаря возвращают
+ * {@code :importer:lessonFindings} и {@code :importer:ruWiktionaryRoots} — Gradle зовёт их тем
+ * же запуском ({@code finalizedBy}).
  */
 // @tag:wiktionary @tag:word-roots
 public final class WiktionaryRoots {
@@ -65,9 +66,13 @@ public final class WiktionaryRoots {
         report.print();
     }
 
+    /**
+     * Снимаются и строки русского викисловаря: они узнают повтор по этим, и оставленная строка
+     * с тем же значением не дала бы записать англоязычную. Их пишет заново тот же запуск Gradle.
+     */
     private static int removePrevious(Connection pg) throws SQLException {
         try (Statement st = pg.createStatement()) {
-            return st.executeUpdate("delete from word_root where source = 'WIKTIONARY'");
+            return st.executeUpdate("delete from word_root where source in ('WIKTIONARY', 'RU_WIKTIONARY')");
         }
     }
 

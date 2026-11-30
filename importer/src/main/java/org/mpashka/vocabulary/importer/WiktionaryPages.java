@@ -69,6 +69,18 @@ final class WiktionaryPages {
         }
     }
 
+    /** Последняя по дате полная выгрузка {@code <wiki>-<дата>-pages-articles.xml.bz2} в .data/wiktionary. */
+    static Path latestDump(String wiki) throws IOException {
+        try (var files = Files.list(Path.of(".data/wiktionary"))) {
+            return files.filter(p -> p.getFileName().toString().matches(wiki + "-\\d+-pages-articles\\.xml\\.bz2"))
+                    .sorted()
+                    .reduce((first, second) -> second)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "В .data/wiktionary нет выгрузки " + wiki + "-<дата>-pages-articles.xml.bz2 — "
+                                    + "откуда её взять, docs/implementation/wiktionary.md"));
+        }
+    }
+
     private static InputStream open(Path dump) throws IOException {
         InputStream raw = new BufferedInputStream(Files.newInputStream(dump), 1 << 20);
         String name = dump.getFileName().toString();
