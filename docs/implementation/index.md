@@ -38,3 +38,5 @@ tags: "@tag:meta"
 - [../../importer/index.md](../../importer/index.md) — перенос данных и отчёты о качестве
 - [../../backend/index.md](../../backend/index.md) — REST API и поиск
 - [../../frontend/index.md](../../frontend/index.md) — веб-оболочка на Vue
+- [../../android/index.md](../../android/index.md) — приложение Android: своя сборка, поиск по
+  выгрузке, обновление

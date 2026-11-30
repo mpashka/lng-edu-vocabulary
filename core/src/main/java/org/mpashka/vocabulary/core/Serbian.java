@@ -237,7 +237,7 @@ public final class Serbian {
             } else if (letters.isEmpty() || Accent.fromCombining(ch).isEmpty()) {
                 return Optional.empty();
             } else {
-                letters.getLast().marks.append(ch);
+                letters.get(letters.size() - 1).marks.append(ch);
             }
         }
         return Optional.of(letters);

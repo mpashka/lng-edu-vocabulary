@@ -106,7 +106,7 @@ public final class WiktionaryParser {
                 if (headword.isEmpty() && template.name.startsWith("sh-")
                         && !template.name.startsWith("sh-decl") && !template.name.equals("sh-conj")
                         && !template.positional.isEmpty()) {
-                    headword = accented(template.positional.getFirst());
+                    headword = accented(template.positional.get(0));
                 } else if (template.name.startsWith("sh-decl-noun")) {
                     forms.addAll(declension(template));
                 } else if (template.name.equals("sh-conj")) {
@@ -241,7 +241,7 @@ public final class WiktionaryParser {
                     positional.add(unlink(part).strip());
                 }
             }
-            return new Template(parts.getFirst().strip(), positional, named);
+            return new Template(parts.get(0).strip(), positional, named);
         }
 
         /** Делит по {@code |}, не заходя внутрь вложенных шаблонов и ссылок. */

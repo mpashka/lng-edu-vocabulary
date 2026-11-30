@@ -35,3 +35,5 @@ tags: "@tag:meta"
   о качестве правил
 - [../backend/index.md](../backend/index.md) — Spring Boot: REST API, поиск
 - [../frontend/index.md](../frontend/index.md) — веб-фронтенд на Vue
+- [../android/index.md](../android/index.md) — приложение Android: поиск без сети, обновление
+  базы с сайта

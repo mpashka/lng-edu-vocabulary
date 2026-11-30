@@ -1,0 +1,5 @@
+# Путь к Android SDK этой машины — у каждого свой.
+local.properties
+build/
+.gradle/
+.kotlin/

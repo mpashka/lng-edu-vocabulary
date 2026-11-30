@@ -81,7 +81,7 @@ public final class SourceForms {
      * пометой {@code мн} выписан родительный множественного — помета у формы своя.
      */
     private static Optional<Form> genitive(List<Chunk> chunks, List<String> marks) {
-        String headword = chunks.getFirst().text();
+        String headword = chunks.get(0).text();
         if (Serbian.bare(headword).contains(" ")) {
             return Optional.empty();
         }
@@ -94,7 +94,7 @@ public final class SourceForms {
      * восстанавливается по инфинитиву.
      */
     private static Optional<Form> present(List<Chunk> chunks) {
-        String infinitive = chunks.getFirst().text();
+        String infinitive = chunks.get(0).text();
         boolean abbreviated = false;
         for (int i = 1; i < chunks.size() && i < VERB_HEADER_LIMIT; i++) {
             Chunk chunk = chunks.get(i);
@@ -135,7 +135,7 @@ public final class SourceForms {
 
     /** Формы родов, выписанные в шапке статьи ({@code абеце’д||ан, ~ни_, ~на, ~но}). */
     private static List<Form> genderForms(List<Chunk> chunks) {
-        String headword = chunks.getFirst().text();
+        String headword = chunks.get(0).text();
         Map<String, Form> forms = new LinkedHashMap<>();
         for (int i = 1; i < chunks.size(); i++) {
             Chunk chunk = chunks.get(i);
@@ -162,7 +162,7 @@ public final class SourceForms {
      * вторым фрагментом идёт тот же заголовок со строчной буквы ({@code Африка, африка}).
      */
     private static Optional<String> headerForm(List<Chunk> chunks) {
-        String headword = chunks.getFirst().text();
+        String headword = chunks.get(0).text();
         for (int i = 1; i < chunks.size() && i < NOUN_HEADER_LIMIT; i++) {
             Chunk chunk = chunks.get(i);
             if (chunk.isTranslation() || Chunk.SENSE_NUMBER.equals(chunk.tag())) {

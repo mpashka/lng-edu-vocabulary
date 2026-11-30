@@ -118,7 +118,7 @@ public final class PartOfSpeechRules {
         if (chunks.isEmpty()) {
             return PartOfSpeech.UNKNOWN;
         }
-        if (looksLikeVerb(chunks.getFirst().text())) {
+        if (looksLikeVerb(chunks.get(0).text())) {
             return PartOfSpeech.VERB;
         }
         if (looksLikeAdjective(chunks)) {
