@@ -7,7 +7,8 @@ tags: "@tag:markup @tag:accent @tag:part-of-speech @tag:word-forms @tag:wiktiona
 Родительский индекс: [index.md](index.md) · Код: `core/src/test/java/org/mpashka/vocabulary/core/`
 и `importer/src/test/java/org/mpashka/vocabulary/importer/`
 
-JUnit 5, **117 проверок** в девяти классах ядра и 10 в импортёре. Запуск:
+JUnit 5, **129 проверок** в 27 классах ядра и 30 в импортёре (прогон 01.12.2026; числа — из
+`build/test-results/test/TEST-*.xml`, а не на память). Запуск:
 
 ```bash
 ./gradlew :core:test          # только ядро

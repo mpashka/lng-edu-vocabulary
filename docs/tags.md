@@ -27,7 +27,7 @@ tags: "@tag:meta"
 | `@tag:hjp` | Hrvatski jezični portal как источник ударения: разбор ответа, выверенный список, запись в базу | [implementation/sources.md](implementation/sources.md), `importer/HjpAccents`, `V5__hjp_source.sql` |
 | `@tag:lesson-findings` | Находки уроков сербского: выверенные ударения словоформ и связи с языками, формат файла и приём в базу | [implementation/sources.md](implementation/sources.md), `importer/LessonFindings`, `importer/src/main/resources/lesson-*.tsv` |
 | `@tag:dump` | Выгрузка словаря для телефона: файл SQLite, файл разницы с прошлой версией, описание выгрузок | [specification/dump.md](specification/dump.md), [implementation/dump.md](implementation/dump.md), [implementation/deploy.md](implementation/deploy.md) (перенос), [testing/dump.md](testing/dump.md) (проверки), `importer/dump/`, `scripts/upload-dump.sh` |
-| `@tag:android` | Приложение словаря под Android: офлайн-поиск, карточка слова, обновление с сайта | [specification/dump.md](specification/dump.md) (обновление), [testing/dump.md](testing/dump.md) (проверки), [../android/index.md](../android/index.md) |
+| `@tag:android` | Приложение словаря под Android: офлайн-поиск, карточка слова, обновление с сайта | [specification/dump.md](specification/dump.md) (обновление), [specification/ui.md](specification/ui.md) (раздел «Оболочка телефона»), [testing/dump.md](testing/dump.md) (проверки), [../android/index.md](../android/index.md) |
 | `@tag:import` | Конвертация исходной базы в целевую | `importer/`, [testing/rules-reports.md](testing/rules-reports.md) |
 | `@tag:llm` | Пополнение словаря через LLM | [implementation/llm.md](implementation/llm.md) |
 | `@tag:book-import` | Импорт книги и двуязычный перевод | пока только план, этап 11 |

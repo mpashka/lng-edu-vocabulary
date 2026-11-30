@@ -1,5 +1,5 @@
 ---
-tags: "@tag:word-forms @tag:accent"
+tags: "@tag:word-forms @tag:accent @tag:android"
 ---
 
 # Взаимодействие: правила словаря и сценарии
