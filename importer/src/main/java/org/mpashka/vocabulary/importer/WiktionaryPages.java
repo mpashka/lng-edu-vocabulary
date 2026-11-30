@@ -21,7 +21,10 @@ import java.util.zip.GZIPInputStream;
 // @tag:wiktionary
 final class WiktionaryPages {
 
-    record Page(String title, String text) {
+    /** Пространство имён статей; у праславянских реконструкций своё — {@code 118}. */
+    static final String ARTICLES = "0";
+
+    record Page(String namespace, String title, String text) {
     }
 
     interface PageConsumer {
@@ -33,6 +36,15 @@ final class WiktionaryPages {
 
     /** Страницы основного пространства имён — статьи; служебные пропускаются. */
     static void forEachArticle(Path dump, PageConsumer consumer) throws IOException, XMLStreamException {
+        forEachPage(dump, page -> {
+            if (page.namespace().equals(ARTICLES)) {
+                consumer.accept(page);
+            }
+        });
+    }
+
+    /** Все страницы выгрузки, любого пространства имён. */
+    static void forEachPage(Path dump, PageConsumer consumer) throws IOException, XMLStreamException {
         try (InputStream in = open(dump)) {
             XMLInputFactory factory = XMLInputFactory.newFactory();
             // Выгрузка весит десятки гигабайт, и ограничения JDK на размер документа её не пропускают.
@@ -40,21 +52,16 @@ final class WiktionaryPages {
             factory.setProperty("jdk.xml.maxGeneralEntitySizeLimit", 0);
             XMLStreamReader xml = factory.createXMLStreamReader(in, "UTF-8");
             String title = null;
-            String namespace = "0";
+            String namespace = ARTICLES;
             while (xml.hasNext()) {
                 if (xml.next() != XMLStreamConstants.START_ELEMENT) {
                     continue;
                 }
                 switch (xml.getLocalName()) {
-                    case "page" -> namespace = "0";
+                    case "page" -> namespace = ARTICLES;
                     case "title" -> title = xml.getElementText();
                     case "ns" -> namespace = xml.getElementText();
-                    case "text" -> {
-                        String text = xml.getElementText();
-                        if (namespace.equals("0")) {
-                            consumer.accept(new Page(title, text));
-                        }
-                    }
+                    case "text" -> consumer.accept(new Page(namespace, title, xml.getElementText()));
                     default -> {
                     }
                 }

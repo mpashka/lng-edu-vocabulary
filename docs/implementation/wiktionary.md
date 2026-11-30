@@ -239,10 +239,16 @@ ultimately from Proto-Indo-European *wódr̥.
 
 Свежая выгрузка: заменить дату в адресе, сверить сумму из `…-sha1sums.txt` того же каталога.
 
-Полная выгрузка распаковывается минуты, поэтому сначала из неё выписываются только
-сербохорватские разделы — `./gradlew :importer:wiktionaryExtract` пишет
-`.data/wiktionary/sh-pages.xml.gz` того же формата `<page>`; дальше всё работает по выписке.
-Код — `importer/WiktionaryPages` (чтение обеих), `importer/WiktionaryExtract`.
+Полная выгрузка распаковывается минуты, поэтому сначала из неё выписывается нужное —
+`./gradlew :importer:wiktionaryExtract` за один проход пишет две выписки того же формата
+`<page>` (с `<title>`, `<ns>` и `<text>`); дальше всё работает по выпискам:
+
+| выписка | что в ней |
+|---|---|
+| `.data/wiktionary/sh-pages.xml.gz` | разделы `==Serbo-Croatian==` статей |
+| `.data/wiktionary/sla-pages.xml.gz` | раздел `==Proto-Slavic==` страниц `Reconstruction:Proto-Slavic/*` (пространство имён 118) и разделы `==Old East Slavic==` статей: реконструкция называет русского потомка через `{{desctree|orv|…}}`, а русское слово стоит уже на древнерусской странице ([word-roots-sources.md](word-roots-sources.md)) |
+
+Код — `importer/WiktionaryPages` (чтение выгрузки и выписок), `importer/WiktionaryExtract`.
 
 ### Выгрузка русского викисловаря
 
