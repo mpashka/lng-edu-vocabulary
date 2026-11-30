@@ -23,8 +23,7 @@ Java 25 (`/opt/java/jdk-25`), Node.js 22, PostgreSQL 18 на порту 5432. Gr
 
 ## Секреты
 
-**Пароля в репозитории нет.** Настройки подключения к базе (а позже — ключи к языковым
-моделям) лежат в файле `secrets.properties` в корне репозитория. Этот файл закрыт
+**Пароля в репозитории нет.** Настройки подключения к базе и ключи к языковым моделям лежат в файле `secrets.properties` в корне репозитория. Этот файл закрыт
 `.gitignore`; в git едет только шаблон
 [`secrets.properties.template`](secrets.properties.template) с описанием ключей.
 
@@ -41,6 +40,8 @@ cp secrets.properties.template secrets.properties
 | `vocabulary.db.url` | адрес базы; для локальной разработки `jdbc:postgresql://localhost:5432/vocabulary` |
 | `vocabulary.db.username` | роль в Postgres, под которой работает словарь — `vocabulary` |
 | `vocabulary.db.password` | **пароль этой роли**; тот, что задан при её создании |
+| `vocabulary.llm.openai.api-key` | ключ OpenAI; пусто — берётся переменная окружения `OPENAI_API_KEY` |
+| `vocabulary.llm.yandex.api-key` | API-ключ или IAM-токен Yandex AI Studio; пусто — переменная `YANDEX_API_KEY` |
 
 Роль и база заводятся один раз:
 

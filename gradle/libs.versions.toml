@@ -7,11 +7,13 @@ postgresql = "42.7.9"
 assertj = "3.27.7"
 junit = "6.1.0"
 commonsCompress = "1.28.0"
+jackson = "3.1.4"
 
 [libraries]
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

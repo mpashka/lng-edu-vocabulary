@@ -8,6 +8,7 @@ dependencies {
     implementation(rootProject.libs.sqlite.jdbc)
     implementation(rootProject.libs.postgresql)
     implementation(rootProject.libs.commons.compress)
+    implementation(rootProject.libs.jackson.databind)
 }
 
 application {
@@ -166,4 +167,12 @@ tasks.register<JavaExec>("accentNotFound") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass = "org.mpashka.vocabulary.importer.AccentNotFound"
     mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents", "lessonFindings")
+}
+
+// Прогон модели по набору для сверки связи с корнями (этап 16, lev-64): мерки — docs/implementation/llm.md.
+tasks.register<JavaExec>("runRootReference") {
+    group = "application"
+    description = "Спрашивает модель о словах набора root-reference.tsv и сверяет ответы; --args=\"<поставщик> <модель>\""
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.RootReferenceRun"
 }

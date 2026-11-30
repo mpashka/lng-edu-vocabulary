@@ -28,11 +28,11 @@ tags: "@tag:meta"
 | `@tag:lesson-findings` | Находки уроков сербского: выверенные ударения словоформ и связи с языками, формат файла и приём в базу | [implementation/sources.md](implementation/sources.md), `importer/LessonFindings`, `importer/src/main/resources/lesson-*.tsv` |
 | `@tag:text-coverage` | Прогон живого сербского текста через словарь: подготовка текста, доля найденного, разбор ненайденного по причинам | [testing/text-coverage.md](testing/text-coverage.md), `importer/TextCoverageReport`, `scripts/extract-texts.py` |
 | `@tag:import` | Конвертация исходной базы в целевую | `importer/`, [testing/rules-reports.md](testing/rules-reports.md) |
-| `@tag:llm` | Пополнение словаря через LLM | [implementation/llm.md](implementation/llm.md) |
+| `@tag:llm` | Пополнение словаря через LLM | [implementation/llm.md](implementation/llm.md), `importer/llm` (клиент Chat Completions), `importer/RootReferenceRun` (прогон по набору для сверки), `llm-providers.properties` |
 | `@tag:book-import` | Импорт книги и двуязычный перевод | пока только план, этап 11 |
 | `@tag:feedback` | Обращение к разработчику: кнопки в шапке, журнал действий, состояние в issue | [specification/ui.md](specification/ui.md), `frontend/feedback.js`, `frontend/activity.js`, `frontend/components/FeedbackButtons.vue` |
 | `@tag:deploy` | Выкладка на сервер: сборка одного артефакта, окружение, перенос данных | [implementation/deploy.md](implementation/deploy.md), `backend/ShellController`, `scripts/upload-data.sh`, `home-infra @/docs/apps/vocabulary.md` |
-| `@tag:secrets` | Секреты вне git: `secrets.properties`, его шаблон и потребители | [README.md](../README.md), `secrets.properties.template`, `application.yaml`, `importer/MigrateToPostgres` |
+| `@tag:secrets` | Секреты вне git: `secrets.properties`, его шаблон и потребители | [README.md](../README.md), `secrets.properties.template`, `application.yaml`, `importer/Secrets`, `importer/MigrateToPostgres` |
 
 Заводя новый тэг — добавь строку в эту таблицу **до** того, как поставишь токен.
 Тэг — для сквозного концепта, а не для разовой детали.
