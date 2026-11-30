@@ -135,6 +135,10 @@ GET /api/words/{name}
 (напечатано в словаре), `WIKTIONARY` (тогда `accentUrl` — статья, всегда есть: условие
 CC BY-SA), `HJP` (Hrvatski jezični portal, только заглавное слово; `accentUrl` есть всегда), `RULES` (тон основы, выведен правилом — предположительно), `null` — ударения нет.
 
+`headword` и `headwordLatin` — заглавное слово с ударением. Если в исходной базе у слова тона
+нет, а его ударение нашлось в викисловаре или HJP, оба поля берутся из заглавной формы
+(`мо̄лити` в исходной базе — `мо̀лити` по HJP); источник ударения виден у формы `nom.sg`.
+
 ```json
 { "form": "во̏ду", "grammar": "acc.sg", "source": "RULES", "rule": "noun-declension",
   "ruleType": "FEMININE_A", "accentSource": "WIKTIONARY",
