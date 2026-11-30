@@ -99,13 +99,16 @@ cd android
 JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:check :core:check   # тесты на JVM
 JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleDebug              # app/build/outputs/apk/debug/app-debug.apk
 
-# подписанная сборка: ключ приезжает из vault, на диск не кладётся
+# подписанная сборка: ключ приезжает из vault, на диске живёт только пока идёт подпись
 cfg secret run vocabulary-android -- env JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleRelease
 # app/build/outputs/apk/release/app-release.apk, отпечаток сертификата SHA-256 3E:6F:DC:D5:…:3C:DE
 ```
 
 Ключ подписи лежит в `~/Projects/home/secrets/vocabulary.yml` (`ansible-vault`), выдача —
-рецепт `vocabulary-android` в `configs @/services/secret-env.yml`. Без переменных окружения
+рецепт `vocabulary-android` в `configs @/services/secret-env.yml`. Файл хранилища Gradle
+раскладывает в `android/app/build/signing/` правами только владельцу и убирает сразу после
+упаковки — устройство в [android/index.md](android/index.md), раздел «Ключ подписи — только
+на время подписи». Без переменных окружения
 `assembleRelease` собирает **неподписанный** APK, а не падает. 🚨 Сертификат релиза не тот, что
 у отладочной сборки: отладочное приложение с устройства перед установкой релизного надо удалить.
 
