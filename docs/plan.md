@@ -289,7 +289,7 @@ VCS, как и сами каталоги задач).
 | 14 | ~~[repo-move](requests/repo-move/plan.md)~~ — **сделано** | свой публичный репозиторий `mpashka/lng-edu-vocabulary` вместо инкубатора; история подкаталога перенесена целиком |
 | 15 | [profanity](requests/profanity/plan.md) | ненормативная лексика: её нет вовсе, а в речи она есть. Стилистическая помета у значения + настройка показа |
 | 16 | [word-roots](requests/word-roots/plan.md) | связь с русским, старославянским, латынью и романскими: сначала бесплатные источники, модель — только туда, куда они не достали, и с порогом расхода |
-| 17 | [text-coverage](requests/text-coverage/plan.md) | прогон живого текста через словарь: доля найденного и разбор ненайденного по причинам |
+| 17 | [text-coverage](requests/text-coverage/plan.md) — **измерено** | прогон живого текста через словарь: `:importer:runTextCoverage`, на 101 680 словах найдено **69,7 %**; ненайденное — формы имеющихся слов, а не отсутствующие слова ([testing/text-coverage.md](testing/text-coverage.md)) |
 | 18 | [more-sources](requests/more-sources/plan.md) | слова из других словарей: правовая проверка, оценка прибавки, слияние через таблицу расхождений |
 | 19 | [ekavica-ijekavica](requests/ekavica-ijekavica/plan.md) | `млеко` и `млијеко` — одно слово: так ищем и так считаем при проверке, показ настраивается |
 | 20 | [lesson-findings](requests/lesson-findings/plan.md) | приём находок уроков сербского (lng-edu-mcp): выверенный файл в git плюс `:importer:lessonFindings` — ударения словоформ в `word_form`, связи с языками в `word_root`, расхождения в `discrepancy` |

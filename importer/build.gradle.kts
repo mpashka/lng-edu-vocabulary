@@ -98,6 +98,16 @@ tasks.register<JavaExec>("hjpAccents") {
     finalizedBy("lessonFindings")
 }
 
+// Покрытие живого сербского текста словарём (этап 17, задача lev-66).
+// Тексты готовит scripts/extract-texts.py.
+tasks.register<JavaExec>("runTextCoverage") {
+    group = "application"
+    description = "Считает, какую долю слов живого текста словарь находит, и разбирает остальное"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.TextCoverageReport"
+    maxHeapSize = "2g"
+}
+
 // Находки уроков сербского: ударения словоформ и связи с языками — последними (задача lev-525).
 tasks.register<JavaExec>("lessonFindings") {
     group = "application"

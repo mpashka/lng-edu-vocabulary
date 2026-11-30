@@ -23,6 +23,10 @@ tags: "@tag:part-of-speech @tag:word-forms @tag:import @tag:source-db @tag:wikti
 | `./gradlew :importer:runWiktionaryAccents` | ударения викисловаря против нашей базы: покрытие, то же ли слово, совпадение с выписанными и с тоном основы; аргументы — слова для подробного показа | выписанные словоформы **96,4 %**, тон основы **98,6 %**; разбор — [wiktionary.md](../implementation/wiktionary.md), «Сверка с нашей базой» |
 | `./gradlew :importer:runAdjectiveForms` | сколько форм родов есть готовыми и что добирают правила | формы выписаны у 7 615 статей из 7 685; правила как запасной ход — 96,0 % |
 
+Прогон, который сверяет словарь не с исходной базой, а с живым текстом, живёт на
+отдельной странице: [text-coverage.md](text-coverage.md) (`:importer:runTextCoverage`,
+найдено 69,7 % слов).
+
 Разбор чисел и решений, которые из них следуют: [../implementation/part-of-speech.md](../implementation/part-of-speech.md)
 и [../implementation/word-forms.md](../implementation/word-forms.md).
 

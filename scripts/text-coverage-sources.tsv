@@ -1,0 +1,38 @@
+# Источники живого сербского текста для прогона покрытия (задача text-coverage, lev-66).
+# @tag:text-coverage
+#
+# Готовит текст scripts/extract-texts.py, измеряет :importer:runTextCoverage.
+# Сами файлы — чужие книги и песни, в репозиторий не едут; здесь только список.
+#
+# Столбцы, через табуляцию:
+#   id      имя выходного файла .data/text-coverage/texts/<id>.txt
+#   путь    от корня текстов (по умолчанию ~/Documents/Srpski), либо от ~ целиком
+#   письмо  каким письмом в этом файле сербский: cyr или lat.
+#           Второе письмо выбрасывается — так из параллельной сербско-русской книги
+#           остаётся сербская половина, а из сербской кириллицы — служебная латиница
+#           колонтитулов.
+#   чистка  '-' либо список через запятую:
+#           parens  выбросить текст в круглых скобках (подстрочный перевод Ильи Франка)
+#           accents снять знаки ударения (у Франка — обратная кавычка перед гласной)
+#           yaml-sr взять значения полей sr: (двойной текст урока)
+#   жанр    проза | сказка | песня | кино | урок — по жанрам словарь разный
+#   примечание
+#
+#id	путь	письмо	чистка	жанр	примечание
+verne-80-dana	Text/Верн - Вокруг света в 80 дней.odt	lat	-	проза	Жюль Верн «Put oko sveta za 80 dana», параллельно с русским переводом
+bajke-klasicne	Text/Andersen, Grim, Pero - Najlepse Klasicne Bajke (2002).pdf	cyr	-	сказка	сборник «Најлепше класичне бајке», Андерсен, Гримм, Перро
+bajke-klasicne-lat	Text/Text_Cyr.odt	lat	-	сказка	тот же сборник латиницей, параллельно с русским (имя файла обманчиво)
+bajke-klasicne-cyr	Text/Text_Rus.odt	cyr	-	сказка	тот же сборник кириллицей, без русского (имя файла обманчиво)
+hrabri-krojac	Text/Hrabri_Krojac.odt	lat	-	сказка	«Храбрый портняжка», полный текст
+crvenkapa	Text/Crvenkapa · Najlepše Bajke Sveta.pdf	lat	-	сказка	серия «Najlepše bajke sveta»
+hrabri-krojac-bajke	Text/Hrabri krojač · Najlepše Bajke Sveta.pdf	lat	-	сказка	серия «Najlepše bajke sveta», короткий пересказ
+ivica-i-marica	Text/Ivica i Marica · Najlepše Bajke Sveta.pdf	lat	-	сказка	серия «Najlepše bajke sveta»
+snezana	Text/Snežana i sedam patuljaka · Najlepše Bajke Sveta.pdf	lat	-	сказка	серия «Najlepše bajke sveta»
+vuk-i-sedam-jarica	Text/Vuk i sedam jarića · Najlepše Bajke Sveta.pdf	lat	-	сказка	серия «Najlepše bajke sveta»
+zlatokosa	Text/Zlatokosa · Najlepše Bajke Sveta.pdf	lat	-	сказка	серия «Najlepše bajke sveta»
+frank-tale	Text/serbian_tale_ilya_frank.pdf	cyr	parens,accents	сказка	метод Ильи Франка: сербский с ударениями, русский в скобках
+riblja-corba	Riblja_Corba.odt	lat	-	песня	песни «Рибља чорба», параллельно с русским переводом
+riblja-corba-poslednja-pesma	Ribla_Corba_Poslednya_Pesma_O_Tebe.odt	cyr	-	песня	«Последња песма о теби»
+riblja-corba-zbogom-srbijo	Ribla_Corba_Zbogom_Srbijo.odt	lat	-	песня	«Zbogom Srbijo»
+ko-to-tamo-peva	ko_to_tama_peva.odt	lat	-	кино	реплики фильма «Ко то тамо пева», параллельно с русским
+bremenski-muzikanti	~/Projects/github/m_pashka/home-incubator/lng-edu-mcp/materials/serbian-writing/bremenski-muzikanti/parallel.yaml	lat	yaml-sr	урок	двойной текст урока сербского (lng-edu-mcp)
