@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.mpashka.vocabulary.dictionary.DictionaryBusyException
 import org.mpashka.vocabulary.dictionary.update.UpdatePlan
 
 /** @tag:android */
@@ -42,15 +43,23 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
         changeSearch { it.copy(query = query) }
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            val found = repository.search(query)
-            changeSearch { it.copy(query = query, found = found, card = null) }
+            try {
+                val found = repository.search(query)
+                changeSearch { it.copy(query = query, found = found, card = null) }
+            } catch (_: DictionaryBusyException) {
+                changeSearch { it.copy(update = UpdateState.HoldsDictionary) }
+            }
         }
     }
 
     fun open(id: Long) {
         viewModelScope.launch {
-            val card = repository.lookupById(id)
-            changeSearch { it.copy(card = card) }
+            try {
+                val card = repository.lookupById(id)
+                changeSearch { it.copy(card = card) }
+            } catch (_: DictionaryBusyException) {
+                changeSearch { it.copy(update = UpdateState.HoldsDictionary) }
+            }
         }
     }
 
@@ -87,9 +96,9 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
         state.value = screen
         when {
             screen is Screen.NoDictionary && update is UpdateState.Failed -> offerDownload(update.message)
-            // После обновления список найденного читается из новой базы: человек не должен
+            // Поиск, не прошедший из-за обновления, повторяется сам: человек не должен
             // набирать запрос заново.
-            screen is Screen.Search && isRunning(before) && !isRunning(screen) -> search(screen.query)
+            screen is Screen.Search && heldDictionary(before) && !heldDictionary(screen) -> search(screen.query)
             else -> Unit
         }
     }
@@ -109,6 +118,6 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    private fun isRunning(screen: Screen): Boolean =
-        screen is Screen.Search && screen.update is UpdateState.Running
+    private fun heldDictionary(screen: Screen): Boolean =
+        screen is Screen.Search && (screen.update == UpdateState.HoldsDictionary || screen.update is UpdateState.Running)
 }

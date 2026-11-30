@@ -24,9 +24,11 @@ dependencies {
     signature(variantOf(libs.gummy.bears.api) { classifier("coreLib2"); artifactType("signature") })
     api(project(":core"))
     api(libs.androidx.sqlite)
+    // Соединение только на чтение открывается флагом, которого нет у общего SQLiteDriver,
+    // поэтому каталог словаря знает про сборку SQLite, которая едет в APK.
+    api(libs.androidx.sqlite.bundled)
     implementation(libs.kotlinx.serialization.json)
 
-    testImplementation(libs.androidx.sqlite.bundled)
     testImplementation(libs.junit)
     testImplementation(kotlin("test-junit"))
 }

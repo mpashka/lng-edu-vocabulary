@@ -133,6 +133,7 @@ private fun UpdateLine(update: UpdateState) {
         } else {
             "Обновляю словарь…"
         }
+        UpdateState.HoldsDictionary -> "Словарь обновляется — поиск вернётся, когда обновление закончится"
         is UpdateState.Failed -> update.message
     }
     val color = if (update is UpdateState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline

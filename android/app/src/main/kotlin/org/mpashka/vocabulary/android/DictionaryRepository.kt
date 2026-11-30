@@ -2,7 +2,6 @@ package org.mpashka.vocabulary.android
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.mpashka.vocabulary.dictionary.FoundWord
@@ -48,11 +47,8 @@ class DictionaryRepository(directory: Path) {
         dictionary = null
     }
 
-    private fun open(): OfflineDictionary = dictionary ?: OfflineDictionary(
-        driver.open(store.dictionaryFile.toString(), SQLITE_OPEN_READONLY)
-            .also(DictionaryStore::waitForLocks)
-            .also { connection = it },
-    ).also { dictionary = it }
+    private fun open(): OfflineDictionary = dictionary
+        ?: OfflineDictionary(store.openReadOnly().also { connection = it }).also { dictionary = it }
 
     private companion object {
         const val DUMP_BASE_URL = "https://recnik.srpski.pasha-home.ru/android-dump/"

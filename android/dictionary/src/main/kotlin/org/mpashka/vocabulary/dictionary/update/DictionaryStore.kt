@@ -1,7 +1,8 @@
 package org.mpashka.vocabulary.dictionary.update
 
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import androidx.sqlite.execSQL
 import org.mpashka.vocabulary.dictionary.DumpContract
 import org.mpashka.vocabulary.dictionary.readMeta
@@ -16,7 +17,7 @@ import kotlin.concurrent.withLock
  *
  * @tag:android
  */
-class DictionaryStore(val directory: Path, private val driver: SQLiteDriver) {
+class DictionaryStore(val directory: Path, private val driver: BundledSQLiteDriver) {
     val dictionaryFile: Path = directory.resolve("dictionary.sqlite")
     val downloads: Path = directory.resolve("downloads")
     private val etagFile: Path = directory.resolve("manifest.etag")
@@ -35,6 +36,10 @@ class DictionaryStore(val directory: Path, private val driver: SQLiteDriver) {
     }
 
     fun open(file: Path): SQLiteConnection = driver.open(file.toString()).also { waitForLocks(it) }
+
+    /** Соединение поиска и карточки: обновление базу подменяет целиком, писать в неё поиску незачем. */
+    fun openReadOnly(): SQLiteConnection =
+        driver.open(dictionaryFile.toString(), SQLITE_OPEN_READONLY).also { waitForLocks(it) }
 
     /**
      * Обновления каталога идут по одному: работа по расписанию и работа по кнопке — разные
@@ -64,7 +69,7 @@ class DictionaryStore(val directory: Path, private val driver: SQLiteDriver) {
         }
     }
 
-    companion object {
+    private companion object {
         /** Обновление пишет в базу, пока интерфейс из неё читает: занятая база — повод подождать, а не ошибка. */
         fun waitForLocks(connection: SQLiteConnection) {
             connection.execSQL("pragma busy_timeout = 5000")

@@ -38,6 +38,9 @@ sealed interface UpdateState {
     data object Done : UpdateState
 
     data class Failed(val message: String) : UpdateState
+
+    /** Обновление идёт и держит базу, поэтому поиск сейчас не проходит. */
+    data object HoldsDictionary : UpdateState
 }
 
 /**
@@ -52,7 +55,7 @@ sealed interface UpdateState {
 fun Screen.withUpdate(update: UpdateState, installed: Boolean): Screen = when (this) {
     is Screen.Search -> copy(update = if (update == UpdateState.Done) UpdateState.Idle else update)
     Screen.Loading, is Screen.NoDictionary, is Screen.CannotDownload, is Screen.Downloading -> when (update) {
-        UpdateState.Idle -> this
+        UpdateState.Idle, UpdateState.HoldsDictionary -> this
         is UpdateState.Running -> Screen.Downloading(update.downloaded, update.total)
         UpdateState.Done -> if (installed) Screen.Search("", emptyList(), null) else this
         is UpdateState.Failed -> Screen.NoDictionary(null, update.message)
