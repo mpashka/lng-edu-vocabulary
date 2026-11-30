@@ -192,14 +192,16 @@ public final class SourceForms {
         while (tail.startsWith("-")) {
             tail = tail.substring(1);
         }
-        String renderedTail = Serbian.renderAccents(Serbian.stripStemMarker(tail)).trim();
-        String plainTail = Serbian.stripCombiningAccents(renderedTail);
+        tail = Serbian.stripStemMarker(tail).trim();
+        String plainTail = Serbian.stripAccents(tail);
         if (!value.endsWith(plainTail)) {
             // Совместить хвост с инфинитивом не удалось: буквы берём как вышло,
             // ударение в таком случае неизвестно.
             return new Form("praes.1sg", value);
         }
-        return form("praes.1sg", value.substring(0, value.length() - plainTail.length()) + renderedTail);
+        // Знаки читаются по всей форме: последний ли слог под знаком, видно только по ней.
+        return form("praes.1sg", Serbian.renderAccents(
+                value.substring(0, value.length() - plainTail.length()) + tail));
     }
 
     /**
@@ -212,12 +214,17 @@ public final class SourceForms {
                 Serbian.stripStemMarker(written).replace("~", stem)));
     }
 
-    /** Форма по отрисованной записи: ударение сохраняется, только если тон вышел один. */
+    /**
+     * Форма по отрисованной записи: ударение сохраняется, только если тон вышел один; долгота
+     * без тона — отдельно, для {@link #stemTone}.
+     */
     private static Form form(String grammar, String rendered) {
-        String value = Serbian.stripCombiningAccents(rendered).trim();
-        return new Form(grammar, value, Accent.toneCount(rendered) == 1
-                ? Optional.of(rendered.trim())
-                : Optional.empty());
+        String marked = rendered.trim();
+        String value = Serbian.stripCombiningAccents(marked);
+        int tones = Accent.toneCount(marked);
+        return new Form(grammar, value,
+                tones == 1 ? Optional.of(marked) : Optional.empty(),
+                tones == 0 && !marked.equals(value) ? Optional.of(marked) : Optional.empty());
     }
 
     /**
@@ -229,20 +236,24 @@ public final class SourceForms {
     /**
      * Тон формы, у которой словарь его не напечатал: тон заглавного слова над общим с формой
      * началом. Сокращённая запись прячет неизменную часть слова, и тон в ней по замыслу
-     * словаря тот же. Долгота не переносится: в форме она меняется ({@code бо̏ле̄ст →
-     * бо̏лести}, {@code ба̏лавац → ба̏ла̄вца}). Пусто, если тон стоит дальше общего начала
+     * словаря тот же. Долгота заглавного слова не переносится: в форме она меняется ({@code
+     * бо̏ле̄ст → бо̏лести}, {@code ба̏лавац → ба̏ла̄вца}); остаётся долгота, напечатанная у самой
+     * формы ({@code ѝстерати, -ра’м → ѝстера̄м}). Пусто, если тон стоит дальше общего начала
      * или помета не сверена ({@link #STEM_TONE_CHECKED}). Сверка —
      * [docs/implementation/wiktionary.md], «Тон основы».
      */
     public static Optional<String> stemTone(String headword, Form form) {
-        return STEM_TONE_CHECKED.contains(form.grammar()) ? stemTone(headword, form.value()) : Optional.empty();
+        return STEM_TONE_CHECKED.contains(form.grammar())
+                ? stemTone(headword, form.printedLengths().orElse(form.value()))
+                : Optional.empty();
     }
 
-    static Optional<String> stemTone(String headword, String formPlain) {
+    /** @param form форма без тона: одни буквы либо с долготой, напечатанной словарём */
+    static Optional<String> stemTone(String headword, String form) {
         StringBuilder result = new StringBuilder();
-        int letter = 0;
+        int position = 0;
         boolean toneCopied = false;
-        for (int i = 0; i < headword.length() && letter < formPlain.length(); i++) {
+        for (int i = 0; i < headword.length() && position < form.length(); i++) {
             char ch = headword.charAt(i);
             Optional<Accent> accent = Accent.fromCombining(ch);
             if (accent.isPresent()) {
@@ -250,13 +261,16 @@ public final class SourceForms {
                     result.append(ch);
                     toneCopied = true;
                 }
-            } else if (Character.toLowerCase(ch) == Character.toLowerCase(formPlain.charAt(letter))) {
-                result.append(formPlain.charAt(letter++));
+            } else if (Character.toLowerCase(ch) == Character.toLowerCase(form.charAt(position))) {
+                result.append(form.charAt(position++));
+                while (position < form.length() && Accent.fromCombining(form.charAt(position)).isPresent()) {
+                    result.append(form.charAt(position++));
+                }
             } else {
                 break;
             }
         }
-        return toneCopied ? Optional.of(result + formPlain.substring(letter)) : Optional.empty();
+        return toneCopied ? Optional.of(result + form.substring(position)) : Optional.empty();
     }
 
     private static List<Form> one(Optional<Form> form) {

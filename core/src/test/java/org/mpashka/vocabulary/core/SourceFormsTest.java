@@ -18,6 +18,17 @@ class SourceFormsTest {
         return SourceForms.inArticle(entry, Gender.fromMarks(entry.grammar()), chunks);
     }
 
+    /** Ударение единственной выписанной формы так, как его записывает перенос в базу. */
+    private static Optional<String> accentOf(String markup) {
+        var entry = EntryParser.parse("", "", markup);
+        Form form = formsOf(markup).getFirst();
+        return form.accented().or(() -> SourceForms.stemTone(entry.headword(), form));
+    }
+
+    private static String nfd(String value) {
+        return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD);
+    }
+
     @Nested
     class Nouns {
 
@@ -79,19 +90,37 @@ class SourceFormsTest {
         }
 
         @Test
-        @DisplayName("сокращённая запись: буквы начала берутся из инфинитива")
+        @DisplayName("сокращённая запись: буквы начала берутся из инфинитива, тона в хвосте нет")
         void abbreviatedTakesLettersFromInfinitive() {
-            // Тона в напечатанном хвосте нет — только долгота, поэтому и ударения нет.
             assertThat(formsOf("а‛ванзовати$C#,#-#зује_м$C#продвига’ться$RV#.#"))
-                    .containsExactly(new Form("praes.1sg", "аванзујем"));
+                    .containsExactly(new Form("praes.1sg", "аванзујем",
+                            Optional.empty(), Optional.of(nfd("аванзује̄м"))));
         }
 
         @Test
         @DisplayName("сокращённая запись с тоном в хвосте: ударение формы своё")
         void abbreviatedKeepsPrintedTone() {
-            assertThat(formsOf("акцентова‛ти$C#,#-#ту’јем$C#акценти’ровать$RV#.#"))
-                    .containsExactly(new Form("praes.1sg", "акцентујем",
-                            Optional.of("акценту́јем")));
+            assertThat(formsOf("обезоружа’вати$C#,#-#ру‛жа_ва_м$C#обезору’живать$RV#.#"))
+                    .containsExactly(new Form("praes.1sg", "обезоружавам",
+                            Optional.of(nfd("обезору̀жа̄ва̄м"))));
+        }
+
+        @Test
+        @DisplayName("’ на последнем слоге формы — долгота: тон берётся у основы, долгота хвоста остаётся")
+        void finalRisingInTailIsLength() {
+            assertThat(accentOf("и‛стерати$C#,#-$PC#ра’м$CL#вы’гнать$RV#.#"))
+                    .contains(nfd("ѝстера̄м"));
+            assertThat(accentOf("ко‛мплетовати$C#,#-$PC#тује’м$C#комплектова’ть$RV#.#"))
+                    .contains(nfd("ко̀мплетује̄м"));
+        }
+
+        @Test
+        @DisplayName("’ на последнем слоге формы, выписанной целиком, — тоже долгота")
+        void finalRisingInFullFormIsLength() {
+            assertThat(accentOf("чо‛пати$C#,#чопље’м$C#см$#.#чупати$CL#.#"))
+                    .contains(nfd("чо̀пље̄м"));
+            assertThat(accentOf("фр’кати$C#,#фрка’м$C#верте’ть$RV#.#"))
+                    .contains(nfd("фр́ка̄м"));
         }
     }
 
@@ -103,9 +132,16 @@ class SourceFormsTest {
         void genderFormsFromEntry() {
             assertThat(formsOf("а‛псурд||ан$C#,#~ни_$C#,#~на$C#,#~но$C#абсу’рдный$RV#.#"))
                     .containsExactly(
-                            new Form("adj", "апсурдни"),
+                            new Form("adj", "апсурдни", Optional.empty(), Optional.of(nfd("апсурднӣ"))),
                             new Form("adj", "апсурдна"),
                             new Form("adj", "апсурдно"));
+        }
+
+        @Test
+        @DisplayName("’ на последнем слоге формы рода — долгота, а не тон")
+        void finalRisingIsLength() {
+            assertThat(formsOf("че“ко_вн||и_$C#,#~а’$C#,#~о_$C#че’ковый$RV#.#"))
+                    .contains(new Form("adj", "чековна", Optional.empty(), Optional.of(nfd("чековна̄"))));
         }
     }
 
@@ -117,10 +153,6 @@ class SourceFormsTest {
 
     @Nested
     class StemTone {
-
-        private static String nfd(String value) {
-            return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD);
-        }
 
         @Test
         @DisplayName("тон основы переходит на форму, долгота — нет: в форме она меняется")

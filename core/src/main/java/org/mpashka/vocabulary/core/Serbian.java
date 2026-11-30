@@ -53,16 +53,81 @@ public final class Serbian {
      * Заменяет знаки ударения исходной базы на комбинируемые знаки Unicode, чтобы
      * ударение показывалось <b>над</b> гласной, а не отдельным символом после неё.
      *
-     * <p>{@code во‛да} → {@code во̀да}
+     * <p>{@code во‛да} → {@code во̀да}. Знак {@code ’} на последнем слоге многосложного слова
+     * читается как заударная долгота: {@code пче“ла’р} → {@code пче̏ла̄р}.
+     *
+     * <p>Слово надо отдавать целиком: по сокращённой записи ({@code -ра’м} от {@code истерам})
+     * не видно, последний ли это слог многосложного слова.
      */
     public static String renderAccents(String withSourceMarks) {
-        StringBuilder result = new StringBuilder(withSourceMarks.length());
-        for (int i = 0; i < withSourceMarks.length(); i++) {
-            char ch = withSourceMarks.charAt(i);
+        String marks = finalRisingAsLength(withSourceMarks);
+        StringBuilder result = new StringBuilder(marks.length());
+        for (int i = 0; i < marks.length(); i++) {
+            char ch = marks.charAt(i);
             Accent accent = Accent.bySourceMark(ch);
             result.append(accent != null ? accent.combining() : ch);
         }
         return result.toString();
+    }
+
+    private static String finalRisingAsLength(String withSourceMarks) {
+        StringBuilder text = new StringBuilder(withSourceMarks);
+        int wordStart = 0;
+        for (int i = 0; i <= text.length(); i++) {
+            if (i == text.length() || !isWordChar(text.charAt(i))) {
+                replaceFinalRisingInWord(text, wordStart, i);
+                wordStart = i + 1;
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * Восходящий тон на последнем слоге многосложного слова в сербском невозможен, поэтому знак
+     * {@code ’} там означает заударную долготу — исходная база пишет её тем же знаком.
+     */
+    private static void replaceFinalRisingInWord(StringBuilder text, int start, int end) {
+        List<Integer> letters = new ArrayList<>();
+        for (int i = start; i < end; i++) {
+            if (Character.isLetter(text.charAt(i))) {
+                letters.add(i);
+            }
+        }
+        int syllables = 0;
+        int lastNucleus = -1;
+        for (int k = 0; k < letters.size(); k++) {
+            if (isSyllableNucleus(text, letters, k)) {
+                syllables++;
+                lastNucleus = letters.get(k);
+            }
+        }
+        if (syllables < 2) {
+            return;
+        }
+        for (int i = lastNucleus + 1; i < end && Accent.bySourceMark(text.charAt(i)) != null; i++) {
+            if (text.charAt(i) == Accent.LONG_RISING.sourceMark()) {
+                text.setCharAt(i, Accent.LENGTH.sourceMark());
+            }
+        }
+    }
+
+    /** Гласная либо слогообразующее {@code р} — то, что не стоит рядом с гласной ({@code крв}, {@code рђа}). */
+    private static boolean isSyllableNucleus(CharSequence text, List<Integer> letters, int k) {
+        char letter = text.charAt(letters.get(k));
+        if (isVowel(letter)) {
+            return true;
+        }
+        return "рРrR".indexOf(letter) >= 0
+                && (k == 0 || !isVowel(text.charAt(letters.get(k - 1))))
+                && (k == letters.size() - 1 || !isVowel(text.charAt(letters.get(k + 1))));
+    }
+
+    private static boolean isVowel(char letter) {
+        return "аеиоуАЕИОУaeiouAEIOU".indexOf(letter) >= 0;
+    }
+
+    private static boolean isWordChar(char ch) {
+        return Character.isLetter(ch) || ch == '|' || Accent.bySourceMark(ch) != null;
     }
 
     /** Убирает знаки ударения исходной базы, оставляя голое слово. */
