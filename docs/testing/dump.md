@@ -10,17 +10,19 @@ tags: "@tag:dump @tag:android"
 [../../android/index.md](../../android/index.md)
 
 У договора две стороны, и каждая проверяется своим набором: сторона сайта — тесты
-`importer`, сторона телефона — тесты на JVM в `android/dictionary/`. В сеть и в Postgres
-ни один из них не ходит: файлы выгрузки тест создаёт сам, сайт подменён
-(`FakeDumpServer`), SQLite на телефоне — та же сборка, что едет в APK.
+`importer`, сторона телефона — тесты на JVM в `android/dictionary/` и `android/app/`. В сеть
+и в Postgres ни один из них не ходит: файлы выгрузки тест создаёт сам, сайт подменён
+(`FakeDumpServer`), SQLite на телефоне — та же сборка, что едет в APK. Выбор экрана по ходу
+обновления вынесен из `DictionaryViewModel` в чистую функцию `Screen.withUpdate`, поэтому
+проверяется на JVM, без Android.
 
 ```bash
-JAVA_HOME=/opt/java/jdk-25 ./gradlew :importer:test                    # сторона сайта
-cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test     # сторона телефона
+JAVA_HOME=/opt/java/jdk-25 ./gradlew :importer:test                     # сторона сайта
+cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test :app:testDebugUnitTest
 ```
 
-30.11.2026 оба набора зелёные: 20 проверок выгрузки в `importer` (всего в модуле 30)
-и 24 в `android/dictionary`.
+01.12.2026 оба набора зелёные: 20 проверок выгрузки в `importer` (всего в модуле 30) и 43 на
+стороне телефона — 34 в `android/dictionary` и 9 в `android/app`.
 
 ## Сторона сайта: разница — `importer/.../dump/DumpPatchTest`
 
@@ -75,6 +77,17 @@ cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test     # сто
 | `translationIndexFollowsPatch` | полнотекстовый указатель по переводам идёт за разницей: «хлеб» находится, а перевод «жилище» удалённого слова — нет |
 | `patchForAnotherVersionIsRefusedAndLeavesDictionaryIntact` | разница от чужой версии — отказ «Разница применяется к версии 5, а версия базы 1», база остаётся как была |
 
+## Сторона телефона: разбор описания выгрузок — `DumpManifestTest`
+
+| Проверка | Что закрепляет |
+|---|---|
+| `descriptionOfSpecificationIsParsed` | пример описания **из самого договора** разбирается: версия схемы, полная выгрузка со всеми полями, разницы по порядку |
+| `captivePortalPageIsRefusedAsUnreachableSite` | по адресу описания пришла страница перехвата Wi-Fi — отказ `IOException` (`BadManifestException`), а не разбор наполовину |
+| `descriptionWithoutFullDumpIsRefusedAsUnreachableSite` | в описании нет полной выгрузки — тот же отказ |
+
+Образец описания в тесте скопирован из [../specification/dump.md](../specification/dump.md), так
+что расхождение договора с разбором тест поймает.
+
 ## Сторона телефона: выбор между разницей и полной — `UpdatePlanTest`
 
 | Проверка | Что закрепляет |
@@ -87,6 +100,8 @@ cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test     # сто
 | `cheaperOfTwoChainsIsChosen` | есть прямая разница и две коротких — берётся та, что весит меньше |
 | `dictionaryOfOlderSchemaDownloadsFull` | база старой версии схемы — полная, разница не применяется |
 | `newerSchemaAsksToUpdateApp` | в описании версия схемы выше нашей — «обновите приложение», база не трогается |
+| `olderSchemaOnSiteIsRefusedWithNothingToDownload` | в описании версия схемы **ниже** нашей — `DumpOutdated`, и качать нечего: `downloadSize` = 0 |
+| `olderSchemaOnSiteLeavesInstalledDictionaryAlone` | то же при стоящей базе — тот же отказ, а не замена базы на старую выгрузку |
 
 ## Сторона телефона: обновление целиком — `DictionaryUpdaterTest`
 
@@ -100,10 +115,49 @@ cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test     # сто
 | `unchangedManifestIsNotDownloadedAgain` | описание не менялось — `If-None-Match` с прошлым `ETag` и ответ «обновлять нечего» |
 | `corruptedFileIsDeletedAndDictionaryStaysAsBefore` | `sha256` не совпал — файл удалён, каталог загрузок пуст, база осталась прежней версии |
 | `brokenDownloadIsResumedFromWhereItStopped` | связь оборвалась на 100-м байте — следующая попытка просит файл с места обрыва и доводит скачивание до конца |
+| `twoUpdatesAtOnceGoOneAfterAnother` | работа по расписанию и работа по кнопке пущены разом: ни одна не падает, скачивание **одно**, база поставлена и слово находится |
+| `olderSchemaOnSiteIsRefusedBeforeDownload` | версия схемы на сайте ниже нашей — отказ до скачивания: за файлом не обращались вовсе, базы нет, причина записана |
+| `pageInsteadOfManifestLeavesDictionaryAsBefore` | вместо описания пришла страница перехвата Wi-Fi — `BadManifestException`, прежняя база на месте, в записанной причине сказано про Wi-Fi |
+| `failureIsRememberedUntilTheNextUpdateSucceeds` | причина отказа лежит в каталоге словаря (`DictionaryStore.readFailure`) до следующего удачного обновления, после него — убрана |
+
+Три последние проверки следят и за тем, что отказ человек увидит: обновление по расписанию
+идёт без него, поэтому причина кладётся файлом в каталог словаря, а не только возвращается
+вызвавшему.
+
+## Сторона телефона: поиск, пока обновление держит базу — `SearchUnderUpdateTest`
+
+| Проверка | Что закрепляет |
+|---|---|
+| `searchSaysDictionaryIsBusyWhileUpdateHoldsIt` | запись держит базу — поиск и карточка отвечают `DictionaryBusyException`, а не неразборчивой ошибкой SQLite; запись кончилась — ищется как раньше |
+
+Поиск идёт по тому же файлу и тем же соединением только на чтение, каким его открывает
+приложение (`DictionaryStore.openReadOnly`). Ожидание блокировки тест укорачивает до 100 мс
+(`pragma busy_timeout`): проверяется, чем кончится ожидание, а не его длина; в приложении оно
+5 с. Базу занимает настоящая запись — та, которой не хватило страниц в памяти, как при
+применении большой разницы.
+
+## Сторона телефона: экран по ходу обновления — `app/.../ScreenUpdateTest`
+
+Обязательства раздела [«Оболочка телефона»](../specification/ui.md). Проверяется
+`Screen.withUpdate` — чистая функция выбора экрана, вынесенная из `DictionaryViewModel`,
+поэтому Android для этих проверок не нужен.
+
+| Проверка | Что закрепляет |
+|---|---|
+| `goodUpdateSaysNothingOnSearch` | удачное обновление на поиске не показывается — «обновление не спрашивает и не хвалится» |
+| `runningUpdateIsSeenOnSearch` | ход обновления на поиске виден тому, кто сам за ним пришёл |
+| `refusedUpdateIsSeenOnSearch` | отказ обновления на поиске назван текстом, а не проглочен |
+| `updateDoesNotTouchQueryFoundOrCard` | сообщение об обновлении меняет только состояние обновления: набранное, найденное и карточка остаются — «набранное не пропадает» |
+| `firstDownloadShowsProgressInsteadOfOffer` | базы нет и скачивание пошло — вместо предложения скачать виден ход |
+| `firstDownloadEndsOnSearch` | первое скачивание кончилось — экран поиска с пустым запросом |
+| `endOfUpdateWithoutDictionaryKeepsTheScreen` | обновление кончилось, а базы так и нет — экран остаётся прежним |
+| `refusedFirstDownloadIsNamedWhereTheOfferWas` | первое скачивание не удалось — причина названа там, где было предложение скачать |
+| `impossibleUpdateKeepsItsScreenWhileTheWorkRetries` | обновление приложению не по силам (`UpdatePlan.AppOutdated`) — названная причина остаётся на экране, пока работа повторяется |
 
 Поиск и карточку по готовой выгрузке закрепляет `OfflineDictionaryTest` (8 проверок:
-кириллица, латиница, словоформа, перевод подстрокой, парадигма в карточке) — разбор
-отличий от сайта в [../../android/index.md](../../android/index.md), «Поиск на телефоне».
+кириллица, латиница, словоформа, перевод подстрокой, переводы в списке найденного, парадигма
+в карточке, неизвестный `id`) — разбор отличий от сайта в
+[../../android/index.md](../../android/index.md), «Поиск на телефоне».
 
 ## Что проверяется руками
 
@@ -143,9 +197,21 @@ curl -sS -r 100-199 -D - -o /dev/null "$base/dict-0001.sqlite.gz"    # 206, 100 
 
 ## Чего ещё нет
 
-- **Прогона на живом устройстве.** Ни один пункт списка выше на Lenovo Tab P12 не
+- **Прогона на живом устройстве — ни одного.** Ни один пункт списка выше на Lenovo Tab P12 не
   проходил; тесты на JVM идут на той же сборке SQLite, что в APK, но настоящего телефона
   не заменяют (этап 12 [плана](../plan.md), пункт «Проверка на живом устройстве»).
+- **Вида приложения глазами.** Интерфейс не видел никто: ни скриншота, ни запуска на
+  устройстве или в эмуляторе. `ScreenUpdateTest` закрепляет **выбор** экрана — какое состояние
+  во что переходит, — а не то, как экран выглядит и читается; разметка Compose
+  (`MainActivity`) тестами не затронута.
+- **`DictionaryUpdates` и `DictionaryViewModel`.** Обе опираются на Android — WorkManager и
+  `ViewModel`, — а тестам на JVM для этого нужен Robolectric: в проекте он не заведён и своё
+  окружение Android качает из сети, то есть тест перестаёт быть дешёвым и воспроизводимым.
+  Поэтому решающая часть вынесена туда, где её проверяют без Android: выбор экрана — в
+  `Screen.withUpdate`, очередь обновлений и запись причины отказа — в `DictionaryStore`, ход
+  обновления — в `DictionaryUpdater`, поиск — в `OfflineDictionary`. Непроверенным остаётся
+  переходник: условия и метки работ WorkManager, перевод `WorkInfo` в состояние обновления и
+  подписка модели на него.
 - **Сборки выгрузки из Postgres.** `DumpBuilder` — шесть таблиц, материализованные
   колонки через `core/Serbian` — тестом не покрыт: ему нужна живая база. Проверялся он
   прогоном `:importer:dumpSqlite` с замером размера
