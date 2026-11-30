@@ -1,0 +1,35 @@
+@startuml
+title Обновление словаря на телефоне
+
+participant "Приложение на телефоне" as app <<@tag:android>>
+participant "nginx на app-oracle" as nginx <<@tag:dump>>
+database "База телефона" as db <<@tag:android>>
+
+app -> nginx : GET /android-dump/manifest.json (If-None-Match)
+alt 304 — описание не менялось
+  nginx --> app : 304
+else 200
+  nginx --> app : manifest.json
+  alt schemaVersion больше, чем понимает приложение
+    app -> app : показать «обновите приложение», базу не трогать
+  else версия базы телефона = full.version
+    app -> app : обновлять нечего
+  else есть цепочка разниц от версии телефона и она меньше полной выгрузки
+    loop каждая разница цепочки
+      app -> nginx : GET patch-NNNN-MMMM.sqlite.gz (Range — докачка)
+      nginx --> app : файл
+      app -> app : sha256 совпал? нет — удалить файл, ошибка «файл повреждён»
+      app -> db : attach, insert or replace, delete по deleted, meta — одной транзакцией
+    end
+  else иначе
+    app -> nginx : GET dict-NNNN.sqlite.gz (Range — докачка)
+    nginx --> app : файл
+    app -> app : sha256, распаковка в новый файл, указатели и FTS5
+    app -> db : подменить файл базы целиком
+  end
+end
+note over app, nginx
+  Обрыв связи — недокачанный файл остаётся .part, следующая попытка докачивает его;
+  база телефона при этом не меняется: применение начинается только с целым файлом.
+end note
+@enduml

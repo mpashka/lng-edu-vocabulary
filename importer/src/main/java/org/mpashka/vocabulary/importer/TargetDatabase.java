@@ -10,7 +10,7 @@ import java.sql.SQLException;
 import java.util.Properties;
 
 /** Подключение к целевой базе Postgres — общее у переноса и отчётов. */
-final class TargetDatabase {
+public final class TargetDatabase {
 
     private TargetDatabase() {
     }
@@ -20,7 +20,7 @@ final class TargetDatabase {
      * {@code secrets.properties} в корне репозитория.
      */
     // @tag:secrets
-    static Connection connect(String urlFromArgs) throws SQLException {
+    public static Connection connect(String urlFromArgs) throws SQLException {
         if (urlFromArgs != null) {
             return DriverManager.getConnection(urlFromArgs);
         }

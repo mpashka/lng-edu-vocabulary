@@ -26,6 +26,8 @@ tags: "@tag:meta"
 | `@tag:wiktionary` | Викисловарь как источник: выгрузка, выписка сербохорватских разделов, разбор шаблонов, перенос ударения с латиницы | [implementation/wiktionary.md](implementation/wiktionary.md), `core/WiktionaryParser`, `importer/Wiktionary*` |
 | `@tag:hjp` | Hrvatski jezični portal как источник ударения: разбор ответа, выверенный список, запись в базу | [implementation/sources.md](implementation/sources.md), `importer/HjpAccents`, `V5__hjp_source.sql` |
 | `@tag:lesson-findings` | Находки уроков сербского: выверенные ударения словоформ и связи с языками, формат файла и приём в базу | [implementation/sources.md](implementation/sources.md), `importer/LessonFindings`, `importer/src/main/resources/lesson-*.tsv` |
+| `@tag:dump` | Выгрузка словаря для телефона: файл SQLite, файл разницы с прошлой версией, описание выгрузок | [specification/dump.md](specification/dump.md), [implementation/dump.md](implementation/dump.md), `importer/dump/` |
+| `@tag:android` | Приложение словаря под Android: офлайн-поиск, карточка слова, обновление с сайта | [specification/dump.md](specification/dump.md) (обновление), `android/` — задача lev-427 |
 | `@tag:import` | Конвертация исходной базы в целевую | `importer/`, [testing/rules-reports.md](testing/rules-reports.md) |
 | `@tag:llm` | Пополнение словаря через LLM | [implementation/llm.md](implementation/llm.md) |
 | `@tag:book-import` | Импорт книги и двуязычный перевод | пока только план, этап 11 |

@@ -1,5 +1,5 @@
 ---
-tags: "@tag:import @tag:source-db @tag:wiktionary @tag:hjp @tag:lesson-findings"
+tags: "@tag:import @tag:dump @tag:source-db @tag:wiktionary @tag:hjp @tag:lesson-findings"
 ---
 
 # Перенос данных и отчёты
@@ -51,6 +51,20 @@ tags: "@tag:import @tag:source-db @tag:wiktionary @tag:hjp @tag:lesson-findings"
   `lesson-roots.tsv`; тесты — `src/test/java/.../LessonFindingsParserTest.java`
 - `LessonFindings.java` — запись ударений словоформ и связей с языками,
   `./gradlew :importer:lessonFindings`
+
+## Выгрузка для телефона
+
+Устройство и замеры — [dump.md](../docs/implementation/dump.md), договор с приложением —
+[specification/dump.md](../docs/specification/dump.md). Пакет `dump/`:
+
+- `DictionaryDump.java` — схема файла выгрузки и `meta`
+- `DumpBuilder.java` — Postgres → полная выгрузка
+- `DumpPatch.java` — две выгрузки → файл разницы
+- `DumpDirectory.java` — имена файлов, сжатие, `manifest.json`
+- `BuildDump.java` — точка входа, `./gradlew :importer:dumpSqlite`
+
+Тесты — `src/test/java/.../dump/`: разница (добавление, правка, удаление, применение даёт ту
+же базу) и каталог выгрузок; на файлах, которые тест создаёт сам, без Postgres.
 
 ## Отчёты о качестве правил
 

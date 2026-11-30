@@ -106,3 +106,12 @@ tasks.register<JavaExec>("lessonFindings") {
     mainClass = "org.mpashka.vocabulary.importer.LessonFindings"
     mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents")
 }
+
+// Выгрузка словаря для телефона: полная, разница с прошлой и описание выгрузок (задача lev-427).
+tasks.register<JavaExec>("dumpSqlite") {
+    group = "application"
+    description = "Собирает выгрузку словаря для Android в .data/android-dump"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.dump.BuildDump"
+    mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents", "lessonFindings")
+}

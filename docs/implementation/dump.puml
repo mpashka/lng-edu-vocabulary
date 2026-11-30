@@ -1,0 +1,26 @@
+@startuml
+title Откуда телефон берёт словарь
+
+node "Ноутбук" {
+  database "Postgres словаря" as pg
+  component "importer: dumpSqlite" as builder <<@tag:dump>>
+  folder ".data/android-dump" as local <<@tag:dump>>
+}
+node "app-oracle" {
+  component "nginx: /android-dump/" as nginx <<@tag:deploy>>
+  component "бэкенд словаря" as backend
+}
+node "Телефон" {
+  component "Словарь на Android" as app <<@tag:android>>
+  database "База телефона" as phonedb <<@tag:android>>
+  component "Голосовой урок (apps/05-android-voice)" as voice
+}
+
+pg --> builder : снимок шести таблиц
+builder --> local : dict, patch, manifest.json
+local --> nginx : перенос скриптом
+nginx --> app : manifest.json, *.sqlite.gz
+app --> phonedb : применение
+voice --> app : разбор слова без сети
+app ..> backend : не обращается
+@enduml
