@@ -24,9 +24,13 @@ public record WiktionaryEntry(String title, PartOfSpeech partOfSpeech, Optional<
      * {@code {{cog|ru|вода́}}}.
      *
      * @param relation {@code inh} — унаследовано, {@code der} — произведено, {@code bor} —
-     *                 заимствовано, {@code cog} — родственное слово, не предок
+     *                 заимствовано, {@code cal} — калька, {@code cog} — родственное слово,
+     *                 не предок
      * @param language код языка викисловаря: {@code sla-pro}, {@code ine-pro}, {@code ota}
+     * @param term     слово, как написано в источнике — у арабописьменных языков арабицей
+     * @param transliteration читаемая запись слова, если шаблон её дал ({@code tr=kahve})
      */
-    public record Etymon(String relation, String language, String term) {
+    public record Etymon(String relation, String language, String term,
+                         Optional<String> transliteration) {
     }
 }

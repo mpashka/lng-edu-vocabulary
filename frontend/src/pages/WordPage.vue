@@ -108,7 +108,11 @@ const serbianPhrase = (form) => {
 }
 const rootNames = {
   RUSSIAN: 'Русский корень', SERBIAN: 'Сербский корень', PROTO_SLAVIC: 'Праславянский корень',
-  PROTO_INDO_EUROPEAN: 'Праиндоевропейский корень', OTHER: 'Другой родственный корень'
+  PROTO_INDO_EUROPEAN: 'Праиндоевропейский корень', PROTO_BALTO_SLAVIC: 'Прабалтославянский корень',
+  OLD_CHURCH_SLAVONIC: 'Старославянский', SLAVIC: 'Другой славянский', LATIN: 'Латинский',
+  GREEK: 'Греческий', ROMANCE: 'Романские', GERMAN: 'Немецкий', ENGLISH: 'Английский',
+  TURKISH: 'Турецкий', ARABIC: 'Арабский', PERSIAN: 'Персидский', HUNGARIAN: 'Венгерский',
+  OTHER: 'Другой родственный корень'
 }
 
 /** Возврат к поиску вместе с тем запросом, с которого пришли (параметр `from`). */

@@ -180,16 +180,18 @@ tags: "@tag:source-db @tag:accent @tag:hjp @tag:lesson-findings @tag:import"
 | № | Столбец | Содержание |
 |---|---|---|
 | 1 | лемма | кириллицей без ударений |
-| 2 | вид | значение `root_kind`: `PROTO_SLAVIC`, `PROTO_INDO_EUROPEAN`, `RUSSIAN`, `SERBIAN`, `LATIN`, `ENGLISH`, `ROMANCE`, `OTHER` |
+| 2 | вид | значение `root_kind`: `PROTO_SLAVIC`, `PROTO_INDO_EUROPEAN`, `PROTO_BALTO_SLAVIC`, `RUSSIAN`, `OLD_CHURCH_SLAVONIC`, `SERBIAN`, `SLAVIC`, `LATIN`, `GREEK`, `ROMANCE`, `GERMAN`, `ENGLISH`, `TURKISH`, `ARABIC`, `PERSIAN`, `HUNGARIAN`, `OTHER` |
 | 3 | значение | корень или родственное слово, как написано в источнике: `*mъlinъ`, `mill`, `molīna` |
 | 4 | пояснение | связь словами. У вида `OTHER` **обязателен и называет язык** — без него прогон остановится; у прочих видов необязателен |
 | 5 | источник | `WIKTIONARY` или `HJP` |
 | 6 | ссылка | статья, подтверждающая связь |
 
-Языка, которого нет в `root_kind`, своим видом не заводят: турецкий, греческий, немецкий,
-албанский, венгерский идут в `OTHER`, а язык называет пояснение. `LATIN`, `ENGLISH` и
-`ROMANCE` добавлены миграцией `V6__lesson_root_kinds.sql`; расширять перечисление дальше —
-дело задачи [word-roots](../requests/word-roots/plan.md).
+Языка, которого нет в `root_kind`, своим видом не заводят: албанский, литовский, готский и
+прочий длинный хвост идут в `OTHER`, а язык называет пояснение. `LATIN`, `ENGLISH` и
+`ROMANCE` добавлены миграцией `V6__lesson_root_kinds.sql`, частые языки-источники
+(`TURKISH`, `GERMAN`, `GREEK`, `ARABIC`, `PERSIAN`, `HUNGARIAN`, `SLAVIC`,
+`OLD_CHURCH_SLAVONIC`, `PROTO_BALTO_SLAVIC`) — миграцией `V7__root_kind_languages.sql` по
+измеренной частоте ([word-roots-sources.md](word-roots-sources.md), «Язык-источник»).
 
 Одна запись — одна связь. У `mlin` их пять: праславянский корень, латинское начало цепочки,
 древневерхненемецкое звено, русский потомок и английское `mill` — общий источник, а не

@@ -143,8 +143,48 @@ class WiktionaryParserTest {
                 """;
 
         assertThat(WiktionaryParser.serboCroatian("gat", gat).getFirst().etymons()).containsExactly(
-                new WiktionaryEntry.Etymon("cog", "ru", "гать"),
-                new WiktionaryEntry.Etymon("cog", "cs", "hať"));
+                new WiktionaryEntry.Etymon("cog", "ru", "гать", Optional.empty()),
+                new WiktionaryEntry.Etymon("cog", "cs", "hať", Optional.empty()));
+    }
+
+    @Test
+    @DisplayName("цепочка заимствования: язык каждого звена, читаемая запись из tr, шаблон без слова пропущен")
+    void borrowingChain() {
+        String sat = """
+                ==Serbo-Croatian==
+
+                ===Etymology===
+                {{bor+|sh|ota|ساعت|tr=saʼat}}, from {{der|sh|fa|ساعت|tr=sâ'at}}, from {{der|sh|ar|سَاعَة}}, {{der|sh|ota|-}}.
+
+                ===Noun===
+                {{sh-noun|sȁt|m}}
+                """;
+
+        assertThat(WiktionaryParser.serboCroatian("sat", sat).getFirst().etymons())
+                .extracting(WiktionaryEntry.Etymon::relation, WiktionaryEntry.Etymon::language,
+                        WiktionaryEntry.Etymon::term, WiktionaryEntry.Etymon::transliteration)
+                .containsExactly(
+                        tuple("bor", "ota", "ساعت", Optional.of("saʼat")),
+                        tuple("der", "fa", "ساعت", Optional.of("sâ'at")),
+                        tuple("der", "ar", "سَاعَة", Optional.empty()));
+    }
+
+    @Test
+    @DisplayName("калька и книжное заимствование — те же виды связи, что calque и lbor")
+    void calqueAndLearnedBorrowing() {
+        String text = """
+                ==Serbo-Croatian==
+
+                ===Etymology===
+                {{cal|sh|de|Übermensch}}, compare {{lbor|sh|la|universitas}}.
+
+                ===Noun===
+                {{sh-noun|nȃdčovjek|m}}
+                """;
+
+        assertThat(WiktionaryParser.serboCroatian("nadčovjek", text).getFirst().etymons())
+                .extracting(WiktionaryEntry.Etymon::relation, WiktionaryEntry.Etymon::term)
+                .containsExactly(tuple("cal", "Übermensch"), tuple("bor", "universitas"));
     }
 
     @Test

@@ -22,10 +22,16 @@ public final class WiktionaryParser {
             "^==Serbo-Croatian==\\s*$(.*?)(?=^==[^=]|\\z)", Pattern.MULTILINE | Pattern.DOTALL);
     private static final Pattern HEADER = Pattern.compile("^(={2,})\\s*(.+?)\\s*\\1\\s*$");
 
-    private static final Set<String> ANCESTOR_TEMPLATES = Set.of("inh", "der", "bor");
-    private static final Set<String> COGNATE_TEMPLATES = Set.of("cog", "cognate");
     /** Вид связи родственного слова в {@link WiktionaryEntry.Etymon#relation()}. */
     public static final String COGNATE = "cog";
+
+    private static final Map<String, String> RELATION_BY_TEMPLATE = Map.ofEntries(
+            Map.entry("inh", "inh"),
+            Map.entry("der", "der"), Map.entry("uder", "der"),
+            Map.entry("bor", "bor"), Map.entry("lbor", "bor"), Map.entry("ubor", "bor"),
+            Map.entry("calque", "cal"), Map.entry("cal", "cal"), Map.entry("clq", "cal"),
+            Map.entry("pcal", "cal"),
+            Map.entry("cog", COGNATE), Map.entry("cognate", COGNATE));
     private static final Set<String> DESCENDANT_TEMPLATES = Set.of("desc", "desctree", "descendant");
     private static final Set<String> QUALIFIER_PARAMETERS = Set.of("q", "qq", "q1", "qq1");
     private static final Pattern MODIFIER = Pattern.compile("<([a-z0-9]+):([^<>]*)>");
@@ -147,15 +153,29 @@ public final class WiktionaryParser {
     private static List<WiktionaryEntry.Etymon> etymonsOf(String line) {
         List<WiktionaryEntry.Etymon> etymons = new ArrayList<>();
         for (Template template : Template.all(line)) {
-            String relation = template.name.replace("+", "");
+            String relation = RELATION_BY_TEMPLATE.get(template.name.replace("+", ""));
             List<String> values = template.positional;
-            if (ANCESTOR_TEMPLATES.contains(relation) && values.size() >= 3 && values.get(0).equals("sh")) {
-                etymons.add(new WiktionaryEntry.Etymon(relation, values.get(1), values.get(2)));
-            } else if (COGNATE_TEMPLATES.contains(relation) && values.size() >= 2 && !values.get(1).isEmpty()) {
-                etymons.add(new WiktionaryEntry.Etymon(COGNATE, values.get(0), values.get(1)));
+            if (relation == null) {
+                continue;
+            }
+            Optional<String> transliteration = Optional.ofNullable(template.named.get("tr"))
+                    .filter(tr -> !tr.isBlank())
+                    .map(String::strip);
+            if (relation.equals(COGNATE) && values.size() >= 2) {
+                add(etymons, relation, values.get(0), values.get(1), transliteration);
+            } else if (!relation.equals(COGNATE) && values.size() >= 3 && values.get(0).equals("sh")) {
+                add(etymons, relation, values.get(1), values.get(2), transliteration);
             }
         }
         return etymons;
+    }
+
+    /** Шаблон без слова — {{der|sh|ota|-}}: язык назван, слова у него нет. */
+    private static void add(List<WiktionaryEntry.Etymon> etymons, String relation, String language,
+                            String term, Optional<String> transliteration) {
+        if (!term.isEmpty() && !term.equals("-")) {
+            etymons.add(new WiktionaryEntry.Etymon(relation, language, term, transliteration));
+        }
     }
 
     /** Раздел части речи, пока строки его не кончились. */

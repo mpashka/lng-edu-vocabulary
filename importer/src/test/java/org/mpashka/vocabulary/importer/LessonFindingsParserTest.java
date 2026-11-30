@@ -100,9 +100,9 @@ class LessonFindingsParserTest {
 
     @Test
     void refusesUnknownRootKind() {
-        assertThatThrownBy(() -> roots("млин	TURKISH	kapı	из турецкого	WIKTIONARY	" + URL))
+        assertThatThrownBy(() -> roots("млин	ALBANIAN	kapë	из албанского	WIKTIONARY	" + URL))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("вид связи «TURKISH»")
+                .hasMessageContaining("вид связи «ALBANIAN»")
                 .hasMessageContaining("OTHER");
     }
 

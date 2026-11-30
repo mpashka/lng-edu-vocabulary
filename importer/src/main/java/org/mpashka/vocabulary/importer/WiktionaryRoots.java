@@ -2,6 +2,7 @@ package org.mpashka.vocabulary.importer;
 
 import org.mpashka.vocabulary.core.RootKind;
 import org.mpashka.vocabulary.core.Serbian;
+import org.mpashka.vocabulary.core.SourceLanguage;
 import org.mpashka.vocabulary.core.WiktionaryDescendant;
 import org.mpashka.vocabulary.core.WiktionaryEntry;
 import org.mpashka.vocabulary.core.WiktionaryParser;
@@ -20,13 +21,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
- * Записывает в {@code word_root} связь «сербское слово → праславянский корень → русское
- * слово»: корень берётся из сербохорватской статьи викисловаря, а русский потомок — со
- * страницы этого корня ({@code Reconstruction:Proto-Slavic/voda}), которая перечисляет
- * потомков по языкам. Где страница корня русского слова не дала, оно берётся из самой статьи —
- * родственное слово {@code {{cog|ru|…}}}. Числа и оговорки — docs/implementation/word-roots-sources.md.
+ * Записывает в {@code word_root} связь сербского слова с другими языками: предков и
+ * источники заимствования из сербохорватской статьи викисловаря, русского потомка — со
+ * страницы праславянского корня ({@code Reconstruction:Proto-Slavic/voda}), которая
+ * перечисляет потомков по языкам, и родственные слова, названные самой статьёй. Числа и
+ * оговорки — docs/implementation/word-roots-sources.md.
  *
  * <p>Запуск после переноса: {@code ./gradlew :importer:migrate :importer:wiktionaryRoots};
  * выписки готовит {@code :importer:wiktionaryExtract}. Повторный прогон ничего не плодит и
@@ -39,7 +41,6 @@ public final class WiktionaryRoots {
     private static final String RUSSIAN = "ru";
     private static final String OLD_EAST_SLAVIC = "orv";
     private static final String SERBO_CROATIAN = "sh";
-    private static final String COGNATE_NOTE = "Родственное слово, названное в статье викисловаря";
 
     private WiktionaryRoots() {
     }
@@ -62,37 +63,59 @@ public final class WiktionaryRoots {
 
     private static void apply(OurWord word, Map<String, List<WiktionaryEntry>> articles,
                               Reconstructions reconstructions, Writers w, Report report) throws SQLException {
-        Optional<WiktionaryEntry> entry = WiktionaryMatch.matching(word, articles);
-        if (entry.isEmpty()) {
+        Optional<WiktionaryEntry> matching = WiktionaryMatch.matching(word, articles);
+        if (matching.isEmpty()) {
             report.add("статьи викисловаря нет");
             return;
         }
-        if (WiktionaryMatch.identity(word, entry.get()) == WiktionaryMatch.Identity.HEADWORD_DIFFERS) {
+        WiktionaryEntry article = matching.get();
+        if (WiktionaryMatch.identity(word, article) == WiktionaryMatch.Identity.HEADWORD_DIFFERS) {
             report.add("заглавное ударение разошлось — слово другое");
             return;
         }
-        Optional<WiktionaryEntry.Etymon> etymon = entry.get().etymons().stream()
-                .filter(e -> e.language().equals(ROOT_LANGUAGE) && !e.relation().equals(WiktionaryParser.COGNATE))
-                .findFirst();
-        boolean russianFromRoot = false;
-        if (etymon.isEmpty()) {
-            report.add("праславянского корня в статье нет");
-        } else {
-            russianFromRoot = applyRoot(word, entry.get(), etymon.get(), reconstructions, w, report);
+        List<WiktionaryEntry.Etymon> ancestors = article.etymons().stream()
+                .filter(etymon -> !etymon.relation().equals(WiktionaryParser.COGNATE))
+                .toList();
+        applyAncestors(word, article, ancestors, w, report);
+        applyCognates(word, article, applyRootPage(word, ancestors, reconstructions, w, report), w, report);
+    }
+
+    /**
+     * Предки и источники заимствования, как их называет статья. Звенья цепочки
+     * ({@code сат}: османско-турецкий, персидский, арабский) пишутся все: какое из них прямой
+     * источник, разметка не говорит, а порядок называет пояснение.
+     */
+    private static void applyAncestors(OurWord word, WiktionaryEntry article,
+                                       List<WiktionaryEntry.Etymon> ancestors, Writers w, Report report)
+            throws SQLException {
+        if (ancestors.isEmpty()) {
+            report.add("межъязыковой связи в статье нет");
+            return;
         }
-        if (!russianFromRoot) {
-            applyCognates(word, entry.get(), w, report);
+        String chain = ancestors.size() > 1
+                ? ancestors.stream().map(etymon -> language(etymon).name()).collect(Collectors.joining(" → "))
+                : "";
+        for (WiktionaryEntry.Etymon etymon : ancestors) {
+            SourceLanguage language = language(etymon);
+            report.add(w.setRoot(word.id(), language.kind(), readable(etymon), note(etymon, chain),
+                    WiktionaryMatch.url(article))
+                    ? "связь записана: " + language.kind()
+                    : "связь уже есть с другой ссылкой — не тронута");
         }
     }
 
-    /** Корень и русские потомки с его страницы; {@code true} — страница русское слово назвала. */
-    private static boolean applyRoot(OurWord word, WiktionaryEntry entry, WiktionaryEntry.Etymon etymon,
-                                     Reconstructions reconstructions, Writers w, Report report) throws SQLException {
-        String root = withoutModifiers(etymon.term());
-        report.add(w.setRoot(word.id(), RootKind.PROTO_SLAVIC, root, relation(etymon.relation()),
-                WiktionaryMatch.url(entry))
-                ? "корень записан" : "корень уже есть с другой ссылкой — не тронут");
-        Optional<Reconstructions.Page> page = reconstructions.page(root);
+    /** Русские потомки со страницы праславянского корня; {@code true} — русское слово записано. */
+    private static boolean applyRootPage(OurWord word, List<WiktionaryEntry.Etymon> ancestors,
+                                         Reconstructions reconstructions, Writers w, Report report)
+            throws SQLException {
+        Optional<WiktionaryEntry.Etymon> protoSlavic = ancestors.stream()
+                .filter(etymon -> etymon.language().equals(ROOT_LANGUAGE))
+                .findFirst();
+        if (protoSlavic.isEmpty()) {
+            report.add("праславянского корня в статье нет");
+            return false;
+        }
+        Optional<Reconstructions.Page> page = reconstructions.page(withoutModifiers(protoSlavic.get().term()));
         if (page.isEmpty()) {
             report.add("страницы корня в викисловаре нет");
             return false;
@@ -114,21 +137,48 @@ public final class WiktionaryRoots {
     }
 
     /**
-     * Русское родственное слово прямо из статьи — {@code {{cog|ru|бодня}}}: им добирается
-     * русская сторона там, где страница корня её не дала или корня в статье нет.
+     * Родственное слово, названное самой статьёй ({@code {{cog|ru|бодня}}}). Русским оно
+     * пишется только там, где страница корня русского слова не дала: иначе та же связь
+     * приедет дважды с разных страниц.
      */
-    private static void applyCognates(OurWord word, WiktionaryEntry entry, Writers w, Report report)
-            throws SQLException {
-        List<String> cognates = entry.etymons().stream()
-                .filter(e -> e.relation().equals(WiktionaryParser.COGNATE) && e.language().equals(RUSSIAN))
-                .map(e -> plain(e.term()))
-                .distinct()
-                .toList();
-        for (String cognate : cognates) {
-            report.add(w.setRoot(word.id(), RootKind.RUSSIAN, cognate, COGNATE_NOTE, WiktionaryMatch.url(entry))
-                    ? "русское родственное слово из статьи записано"
-                    : "русское родственное слово уже есть с другой ссылкой — не тронуто");
+    private static void applyCognates(OurWord word, WiktionaryEntry article, boolean russianFromRootPage,
+                                      Writers w, Report report) throws SQLException {
+        for (WiktionaryEntry.Etymon cognate : article.etymons()) {
+            if (!cognate.relation().equals(WiktionaryParser.COGNATE)) {
+                continue;
+            }
+            SourceLanguage language = language(cognate);
+            if (russianFromRootPage && language.kind() == RootKind.RUSSIAN) {
+                report.add("русское родственное слово не нужно — его дала страница корня");
+                continue;
+            }
+            report.add(w.setRoot(word.id(), language.kind(), readable(cognate), note(cognate, ""),
+                    WiktionaryMatch.url(article))
+                    ? "родственное слово записано: " + language.kind()
+                    : "родственное слово уже есть с другой ссылкой — не тронуто");
         }
+    }
+
+    private static SourceLanguage language(WiktionaryEntry.Etymon etymon) {
+        return SourceLanguage.of(etymon.language());
+    }
+
+    /** Читаемая запись: у арабописьменных языков слово стоит в {@code tr=}, а не в самом шаблоне. */
+    private static String readable(WiktionaryEntry.Etymon etymon) {
+        return etymon.transliteration()
+                .map(transliteration -> transliteration.split(",")[0].strip())
+                .orElseGet(() -> withoutModifiers(etymon.term()));
+    }
+
+    private static String note(WiktionaryEntry.Etymon etymon, String chain) {
+        StringBuilder note = new StringBuilder(language(etymon).name())
+                .append(", ").append(relation(etymon.relation()));
+        if (!chain.isEmpty()) {
+            note.append("; цепочка: ").append(chain);
+        }
+        etymon.transliteration()
+                .ifPresent(ignored -> note.append("; в исходном письме ").append(withoutModifiers(etymon.term())));
+        return note.toString();
     }
 
     private static String note(String root, WiktionaryDescendant descendant, boolean ourWordListed) {
@@ -145,7 +195,9 @@ public final class WiktionaryRoots {
             case "inh" -> "унаследовано";
             case "der" -> "произведено";
             case "bor" -> "заимствовано";
-            default -> null;
+            case "cal" -> "калька";
+            case WiktionaryParser.COGNATE -> "родственное слово";
+            default -> throw new IllegalStateException("неизвестный вид связи викисловаря: " + relation);
         };
     }
 
