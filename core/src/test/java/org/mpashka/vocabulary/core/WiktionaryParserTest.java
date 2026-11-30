@@ -281,4 +281,20 @@ class WiktionaryParserTest {
         assertThat(WiktionaryParser.descendants("==Proto-Slavic==\n\n===Etymology===\n{{desc|ru|вода}}\n"))
                 .isEmpty();
     }
+
+    @Test
+    @DisplayName("точка с запятой разделяет группы слов в вызове, а не называет слово")
+    void descendantsSkipGroupSeparator() {
+        String section = """
+                ==Proto-Slavic==
+
+                ===Descendants===
+                * East Slavic:
+                ** {{desc|ru|метла́|;|метло́<g:n>|мятло́<g:n><qq:dialectal>}}
+                """;
+
+        assertThat(WiktionaryParser.descendants(section))
+                .extracting(WiktionaryDescendant::term)
+                .containsExactly("метла́", "метло́", "мятло́");
+    }
 }

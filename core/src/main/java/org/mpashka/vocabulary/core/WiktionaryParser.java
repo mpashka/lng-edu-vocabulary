@@ -120,8 +120,9 @@ public final class WiktionaryParser {
             String language = template.positional.getFirst();
             for (String value : template.positional.subList(1, template.positional.size())) {
                 String term = MODIFIER.matcher(value).replaceAll("").strip();
-                // Строка ветви языков без слова: {{desc|zle}}, {{desc|sh|-}}.
-                if (!term.isEmpty() && !term.equals("-")) {
+                // Слова нет: ветвь языков ({{desc|zle}}), прочерк ({{desc|sh|-}}) либо
+                // разделитель групп слов внутри вызова ({{desc|ru|метла́|;|метло́}}).
+                if (!term.isEmpty() && !term.equals("-") && !term.equals(";")) {
                     descendants.add(new WiktionaryDescendant(language, term, qualifier(template, value)));
                 }
             }
