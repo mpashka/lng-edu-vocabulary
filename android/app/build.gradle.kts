@@ -35,6 +35,7 @@ android {
 dependencies {
     implementation(project(":dictionary"))
     implementation(libs.androidx.sqlite.bundled)
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

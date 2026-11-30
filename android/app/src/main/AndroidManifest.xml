@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- allowBackup выключено, пока своих данных у человека нет: единственный файл приложения —
+         словарная база на 40 МБ, которую проще скачать с сайта заново, чем копировать (квота
+         Android Auto Backup — 25 МБ на приложение). Появятся история и избранное — копирование
+         включается, а каталог базы исключается правилами. Подробности — android/index.md. -->
     <application
         android:name=".VocabularyApplication"
         android:allowBackup="false"
