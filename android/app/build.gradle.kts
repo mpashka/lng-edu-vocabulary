@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -13,6 +15,30 @@ android {
         targetSdk = libs.versions.compileSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            // Ключ приезжает переменными окружения из vault: `cfg secret run vocabulary-android`
+            // (secrets/vocabulary.yml). Файла хранилища на диске нет — он раскладывается на
+            // время сборки; без переменных release собирается неподписанным, а не падает.
+            val keystoreBase64 = System.getenv("VOCABULARY_KEYSTORE_B64")
+            if (!keystoreBase64.isNullOrBlank()) {
+                val keystore = File.createTempFile("vocabulary-release", ".p12")
+                keystore.deleteOnExit()
+                keystore.writeBytes(Base64.getDecoder().decode(keystoreBase64))
+                storeFile = keystore
+                storePassword = System.getenv("VOCABULARY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("VOCABULARY_KEY_ALIAS")
+                keyPassword = System.getenv("VOCABULARY_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     compileOptions {

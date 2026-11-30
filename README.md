@@ -98,7 +98,16 @@ cd frontend && npm test             # преобразование кирилл�
 cd android
 JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:check :core:check   # тесты на JVM
 JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleDebug              # app/build/outputs/apk/debug/app-debug.apk
+
+# подписанная сборка: ключ приезжает из vault, на диск не кладётся
+cfg secret run vocabulary-android -- env JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleRelease
+# app/build/outputs/apk/release/app-release.apk, отпечаток сертификата SHA-256 3E:6F:DC:D5:…:3C:DE
 ```
+
+Ключ подписи лежит в `~/Projects/home/secrets/vocabulary.yml` (`ansible-vault`), выдача —
+рецепт `vocabulary-android` в `configs @/services/secret-env.yml`. Без переменных окружения
+`assembleRelease` собирает **неподписанный** APK, а не падает. 🚨 Сертификат релиза не тот, что
+у отладочной сборки: отладочное приложение с устройства перед установкой релизного надо удалить.
 
 Базы в APK нет: при первом запуске телефон скачивает её с сайта, потом обновляется разницей
 или целиком. Описание выгрузок — <https://recnik.srpski.pasha-home.ru/android-dump/manifest.json>,
