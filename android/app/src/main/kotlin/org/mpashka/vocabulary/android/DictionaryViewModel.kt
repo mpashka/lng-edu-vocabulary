@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mpashka.vocabulary.dictionary.DictionaryBusyException
 import org.mpashka.vocabulary.dictionary.update.UpdatePlan
+import java.io.IOException
 
 /** @tag:android */
 class DictionaryViewModel(application: Application) : AndroidViewModel(application) {
@@ -35,30 +36,57 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun download() {
-        state.value = Screen.Downloading(0, (state.value as? Screen.NoDictionary)?.downloadSize ?: 0)
-        DictionaryUpdates.downloadNow(getApplication())
+        // Работа встаёт в очередь и ждёт сети — говорить «скачиваю» до её запуска нельзя.
+        state.value = Screen.Downloading(UpdateState.Queued)
+        viewModelScope.launch {
+            repository.removeUpdateFailure()
+            DictionaryUpdates.downloadNow(getApplication())
+        }
+    }
+
+    /** Спросить сайт заново, когда в прошлый раз не получилось. */
+    fun retry() {
+        viewModelScope.launch {
+            repository.removeUpdateFailure()
+            offerDownload()
+        }
     }
 
     fun search(query: String) {
         changeSearch { it.copy(query = query) }
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            try {
+            readingDictionary {
                 val found = repository.search(query)
                 changeSearch { it.copy(query = query, found = found, card = null) }
-            } catch (_: DictionaryBusyException) {
-                changeSearch { it.copy(update = UpdateState.HoldsDictionary) }
             }
         }
     }
 
     fun open(id: Long) {
         viewModelScope.launch {
-            try {
+            readingDictionary {
                 val card = repository.lookupById(id)
                 changeSearch { it.copy(card = card) }
-            } catch (_: DictionaryBusyException) {
-                changeSearch { it.copy(update = UpdateState.HoldsDictionary) }
+            }
+        }
+    }
+
+    /**
+     * Поиск и карточка читают базу: занятую обновлением базу видно строкой состояния, а
+     * испорченный файл или отказ диска — причиной прямо на экране, но не закрытым приложением.
+     */
+    private suspend fun readingDictionary(body: suspend () -> Unit) {
+        try {
+            body()
+        } catch (_: DictionaryBusyException) {
+            changeSearch { it.copy(update = UpdateState.HoldsDictionary) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            changeSearch {
+                it.copy(update = UpdateState.SearchFailed(
+                    "Поиск не работает: ${e.message ?: e::class.simpleName}"))
             }
         }
     }
@@ -79,7 +107,7 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
         } catch (e: Exception) {
             // Сайт отвечает и не тем, чего ждали: про любой отказ человек читает на экране,
             // а не узнаёт по закрывшемуся приложению.
-            state.value = Screen.NoDictionary(null, "Сайт словаря недоступен: ${e.message}")
+            state.value = Screen.NoDictionary(null, sizeRefusal(e))
             return
         }
         state.value = when (plan) {
@@ -119,5 +147,15 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun heldDictionary(screen: Screen): Boolean =
-        screen is Screen.Search && (screen.update == UpdateState.HoldsDictionary || screen.update is UpdateState.Running)
+        screen is Screen.Search && (screen.update == UpdateState.HoldsDictionary || screen.update is UpdateState.InFlight)
+
+    /** «Сайт недоступен» говорится только про сеть: у занятой базы и у прочего — своя причина. */
+    private fun sizeRefusal(cause: Exception): String {
+        val message = cause.message
+        return when {
+            cause is IOException -> "Сайт словаря недоступен: $message"
+            message != null -> message
+            else -> "Размер словаря узнать не удалось: ${cause::class.simpleName}"
+        }
+    }
 }

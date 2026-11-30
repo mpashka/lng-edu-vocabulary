@@ -8,6 +8,7 @@ import kotlin.test.assertEquals
 class ScreenUpdateTest {
     private val search = Screen.Search("вода", emptyList(), null)
     private val noDictionary = Screen.NoDictionary(8_000_000, null)
+    private val cannotDownload = Screen.CannotDownload(UpdatePlan.AppOutdated(2))
 
     @Test
     fun goodUpdateSaysNothingOnSearch() {
@@ -30,6 +31,13 @@ class ScreenUpdateTest {
     }
 
     @Test
+    fun refusedSearchIsSeenOnSearch() {
+        val update = UpdateState.SearchFailed("Поиск не работает: database disk image is malformed")
+
+        assertEquals(update, search.withUpdate(update, installed = true).update())
+    }
+
+    @Test
     fun updateDoesNotTouchQueryFoundOrCard() {
         val screen = Screen.Search("вода", emptyList(), emptyList())
 
@@ -40,14 +48,22 @@ class ScreenUpdateTest {
 
     @Test
     fun firstDownloadShowsProgressInsteadOfOffer() {
-        assertEquals(Screen.Downloading(1_000, 8_000),
-            noDictionary.withUpdate(UpdateState.Running(1_000, 8_000), installed = false))
+        val update = UpdateState.Running(1_000, 8_000)
+
+        assertEquals(Screen.Downloading(update), noDictionary.withUpdate(update, installed = false))
+    }
+
+    /** Работа ждёт сети — на экране это очередь, а не «скачиваю 0,0 МБ из 0,0 МБ». */
+    @Test
+    fun queuedDownloadIsNotCalledProgress() {
+        assertEquals(Screen.Downloading(UpdateState.Queued),
+            noDictionary.withUpdate(UpdateState.Queued, installed = false))
     }
 
     @Test
     fun firstDownloadEndsOnSearch() {
         assertEquals(Screen.Search("", emptyList(), null),
-            Screen.Downloading(8_000, 8_000).withUpdate(UpdateState.Done, installed = true))
+            Screen.Downloading(UpdateState.Running(8_000, 8_000)).withUpdate(UpdateState.Done, installed = true))
     }
 
     @Test
@@ -58,14 +74,28 @@ class ScreenUpdateTest {
     @Test
     fun refusedFirstDownloadIsNamedWhereTheOfferWas() {
         assertEquals(Screen.NoDictionary(null, "Сайт словаря недоступен"),
-            Screen.Downloading(0, 8_000).withUpdate(UpdateState.Failed("Сайт словаря недоступен"), installed = false))
+            Screen.Downloading(UpdateState.Queued).withUpdate(UpdateState.Failed("Сайт словаря недоступен"),
+                installed = false))
+    }
+
+    /** Причина, по которой скачать нельзя, уже на экране: отказ попытки не гонит экран туда и обратно. */
+    @Test
+    fun impossibleUpdateKeepsItsScreenOnRefusalAndWhenNothingHappens() {
+        assertEquals(cannotDownload, cannotDownload.withUpdate(UpdateState.Idle, installed = false))
+        assertEquals(cannotDownload, cannotDownload.withUpdate(UpdateState.Failed("Сайт недоступен"), installed = false))
     }
 
     @Test
-    fun impossibleUpdateKeepsItsScreenWhileTheWorkRetries() {
-        val cannot = Screen.CannotDownload(UpdatePlan.AppOutdated(2))
+    fun impossibleUpdateGivesWayToDictionaryWhenItArrives() {
+        assertEquals(Screen.Search("", emptyList(), null),
+            cannotDownload.withUpdate(UpdateState.Done, installed = true))
+    }
 
-        assertEquals(cannot, cannot.withUpdate(UpdateState.Idle, installed = false))
+    @Test
+    fun offerIsSizeWhenKnownAndRetryAfterRefusal() {
+        assertEquals(DownloadOffer.Download(8_000_000), noDictionary.offer())
+        assertEquals(DownloadOffer.WaitingSize, Screen.NoDictionary(null, null).offer())
+        assertEquals(DownloadOffer.TryAgain, Screen.NoDictionary(null, "Сайт словаря недоступен").offer())
     }
 
     private fun Screen.update(): UpdateState = (this as Screen.Search).update

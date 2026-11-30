@@ -14,7 +14,8 @@ sealed interface Screen {
     /** Базы нет и скачать её нечем: кнопки «скачать» тут не бывает, только названная причина. */
     data class CannotDownload(val plan: UpdatePlan.Impossible) : Screen
 
-    data class Downloading(val downloaded: Long, val total: Long) : Screen
+    /** Идёт первое скачивание: кроме того, что с ним сейчас происходит, на экране ничего нет. */
+    data class Downloading(val update: UpdateState.InFlight) : Screen
 
     data class Search(
         val query: String,
@@ -25,22 +26,56 @@ sealed interface Screen {
 }
 
 /**
- * Ход обновления, каким его видит интерфейс. `WorkInfo` переводится в него на краю, чтобы
- * выбор экрана не зависел от WorkManager.
+ * Что интерфейс знает про обновление словаря и про саму базу. `WorkInfo` переводится в это на
+ * краю, чтобы выбор экрана не зависел от WorkManager.
  *
  * @tag:android
  */
 sealed interface UpdateState {
+    /** Обновление в работе — это всё, что бывает на экране первого скачивания. */
+    sealed interface InFlight : UpdateState
+
     data object Idle : UpdateState
 
-    data class Running(val downloaded: Long, val total: Long) : UpdateState
+    /** Работа поставлена в очередь: пойдёт, когда выполнится её условие — появится сеть. */
+    data object Queued : InFlight
+
+    data class Running(val downloaded: Long, val total: Long) : InFlight
 
     data object Done : UpdateState
 
+    /** Обновление кончилось отказом; [message] — чем именно. */
     data class Failed(val message: String) : UpdateState
 
     /** Обновление идёт и держит базу, поэтому поиск сейчас не проходит. */
     data object HoldsDictionary : UpdateState
+
+    /** Поиск по базе отказал не из-за обновления: [message] называет, что случилось. */
+    data class SearchFailed(val message: String) : UpdateState
+}
+
+/** Что предложить человеку, пока базы нет: других дел на этом экране у него нет. */
+sealed interface DownloadOffer {
+    /** Размер ещё спрашиваем у сайта. */
+    data object WaitingSize : DownloadOffer
+
+    data class Download(val size: Long) : DownloadOffer
+
+    /** Спросить сайт не удалось, причина уже на экране — остаётся повторить. */
+    data object TryAgain : DownloadOffer
+}
+
+/**
+ * Следующий шаг на экране без словаря. Без размера и без причины человеку нечего нажать —
+ * «сказать нечего — не показываем» (docs/specification/ui.md, «Оболочка телефона») действует и
+ * наоборот: раз сказали про отказ, рядом должен быть выход.
+ *
+ * @tag:android
+ */
+fun Screen.NoDictionary.offer(): DownloadOffer = when {
+    downloadSize != null -> DownloadOffer.Download(downloadSize)
+    error != null -> DownloadOffer.TryAgain
+    else -> DownloadOffer.WaitingSize
 }
 
 /**
@@ -54,10 +89,19 @@ sealed interface UpdateState {
  */
 fun Screen.withUpdate(update: UpdateState, installed: Boolean): Screen = when (this) {
     is Screen.Search -> copy(update = if (update == UpdateState.Done) UpdateState.Idle else update)
-    Screen.Loading, is Screen.NoDictionary, is Screen.CannotDownload, is Screen.Downloading -> when (update) {
-        UpdateState.Idle, UpdateState.HoldsDictionary -> this
-        is UpdateState.Running -> Screen.Downloading(update.downloaded, update.total)
-        UpdateState.Done -> if (installed) Screen.Search("", emptyList(), null) else this
+    // Причина, по которой обновиться нельзя, уже на экране: отказ очередной попытки её не
+    // меняет, а промежуточный экран с тем же текстом был бы миганием.
+    is Screen.CannotDownload -> when {
+        update is UpdateState.InFlight -> Screen.Downloading(update)
+        update == UpdateState.Done && installed -> freshSearch()
+        else -> this
+    }
+    Screen.Loading, is Screen.NoDictionary, is Screen.Downloading -> when (update) {
+        UpdateState.Idle, UpdateState.HoldsDictionary, is UpdateState.SearchFailed -> this
+        is UpdateState.InFlight -> Screen.Downloading(update)
+        UpdateState.Done -> if (installed) freshSearch() else this
         is UpdateState.Failed -> Screen.NoDictionary(null, update.message)
     }
 }
+
+private fun freshSearch() = Screen.Search("", emptyList(), null)
