@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +32,10 @@ import java.util.stream.Collectors;
  * оговорки — docs/implementation/word-roots-sources.md.
  *
  * <p>Запуск после переноса: {@code ./gradlew :importer:migrate :importer:wiktionaryRoots};
- * выписки готовит {@code :importer:wiktionaryExtract}. Повторный прогон ничего не плодит и
- * чужих записей не трогает: обновляется только своя же запись с той же ссылкой.
+ * выписки готовит {@code :importer:wiktionaryExtract}. Шаг повторяем: сначала снимает
+ * записанное прошлым прогоном, потом пишет заново. Записи HJP и исходной базы остаются, а
+ * связи уроков с тем же источником возвращает {@code :importer:lessonFindings} — Gradle зовёт
+ * его тем же запуском ({@code finalizedBy}), как у ударений.
  */
 // @tag:wiktionary @tag:word-roots
 public final class WiktionaryRoots {
@@ -51,6 +54,7 @@ public final class WiktionaryRoots {
         Report report = new Report();
         try (Connection pg = TargetDatabase.connect(null)) {
             pg.setAutoCommit(false);
+            report.add("снято строк прошлого прогона", removePrevious(pg));
             try (Writers w = new Writers(pg)) {
                 for (OurWord word : WiktionaryMatch.readOurWords(pg)) {
                     apply(word, articles, reconstructions, w, report);
@@ -59,6 +63,12 @@ public final class WiktionaryRoots {
             pg.commit();
         }
         report.print();
+    }
+
+    private static int removePrevious(Connection pg) throws SQLException {
+        try (Statement st = pg.createStatement()) {
+            return st.executeUpdate("delete from word_root where source = 'WIKTIONARY'");
+        }
     }
 
     private static void apply(OurWord word, Map<String, List<WiktionaryEntry>> articles,
@@ -290,7 +300,11 @@ public final class WiktionaryRoots {
         private final Map<String, Integer> byOutcome = new TreeMap<>();
 
         void add(String outcome) {
-            byOutcome.merge(outcome, 1, Integer::sum);
+            add(outcome, 1);
+        }
+
+        void add(String outcome, int count) {
+            byOutcome.merge(outcome, count, Integer::sum);
         }
 
         void print() {

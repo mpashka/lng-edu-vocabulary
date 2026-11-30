@@ -68,8 +68,10 @@ ultimately from Proto-Indo-European *wódr̥.
 - русский потомок стоит прямо на 4 064 страницах из 5 234, у остальных — только через
   древнерусское слово (`{{desctree|orv|вода}}`), чья страница лежит в той же выписке.
 
-Записывает связь `./gradlew :importer:wiktionaryRoots` — `importer/WiktionaryRoots`; числа
-покрытия — [word-roots-sources.md](word-roots-sources.md).
+Записывает связь `./gradlew :importer:wiktionaryRoots` — `importer/WiktionaryRoots`. Шаг
+повторяем: снимает связи своего источника и пишет заново, а уроковые возвращает
+`lessonFindings` тем же запуском. Числа покрытия и оговорки —
+[word-roots-sources.md](word-roots-sources.md), «Что записано в базу».
 
 ### Прочее
 

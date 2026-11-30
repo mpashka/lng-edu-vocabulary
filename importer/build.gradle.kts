@@ -85,6 +85,8 @@ tasks.register<JavaExec>("wiktionaryRoots") {
     mainClass = "org.mpashka.vocabulary.importer.WiktionaryRoots"
     maxHeapSize = "2g"
     mustRunAfter("migrate", "wiktionaryAccents")
+    // Уборка прошлого прогона снимает все связи WIKTIONARY, и уроков тоже — урок пишется заново.
+    finalizedBy("lessonFindings")
 }
 
 // Отчёт о покрытии связями с другими языками: что в word_root, потолок викисловаря, остаток для модели.
@@ -133,7 +135,7 @@ tasks.register<JavaExec>("lessonFindings") {
     description = "Записывает находки уроков из importer/src/main/resources/lesson-*.tsv"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass = "org.mpashka.vocabulary.importer.LessonFindings"
-    mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents")
+    mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents", "wiktionaryRoots")
 }
 
 // Отметка «ударение искали и не нашли» по выверенному списку — после всех шагов ударения (lev-79).

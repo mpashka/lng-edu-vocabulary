@@ -145,10 +145,10 @@ tags: "@tag:source-db @tag:accent @tag:hjp @tag:lesson-findings @tag:import"
 `importer/LessonFindings`, разбор файлов — `importer/LessonFindingsParser`.
 
 🚨 **Обратная сторона «канала»**: записи урока неотличимы от записей самих
-`wiktionaryAccents` и `hjpAccents`, и уборка их прошлого прогона сбрасывает все ударения своего
-источника — уроковые тоже. Поэтому обе задачи в `importer/build.gradle.kts` завершаются
-`lessonFindings` (`finalizedBy`): перегнал `hjpAccents` после правки `hjp-accents.tsv` — урок
-записался заново тем же запуском, руками помнить об этом не нужно.
+`wiktionaryAccents`, `hjpAccents` и `wiktionaryRoots`, и уборка их прошлого прогона сбрасывает
+всё своего источника — уроковое тоже. Поэтому все три задачи в `importer/build.gradle.kts`
+завершаются `lessonFindings` (`finalizedBy`): перегнал `hjpAccents` после правки
+`hjp-accents.tsv` — урок записался заново тем же запуском, руками помнить об этом не нужно.
 
 ### Формат: `lesson-accents.tsv` — ударения словоформ
 
