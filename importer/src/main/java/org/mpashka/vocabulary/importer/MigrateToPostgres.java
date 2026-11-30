@@ -43,6 +43,9 @@ public final class MigrateToPostgres {
     /** Причина в {@code word.review_reason}: у заглавного нет тона; снимает {@link AccentNotFound}. */
     static final String NO_ACCENT_REASON = "нет ударения";
 
+    // @tag:word-roots
+    private static final String TURKISH_MARK = "тур";
+
     public static void main(String[] args) throws SQLException {
         String sqlitePath = args.length > 0 ? args[0] : SourceReader.DEFAULT_PATH;
         String pgUrl = args.length > 1 ? args[1] : null;
@@ -77,6 +80,7 @@ public final class MigrateToPostgres {
             System.out.printf("  часть речи не определена:  %d%n", counters.unknownPos);
             System.out.printf("  нет ударения:              %d%n", counters.noAccent);
             System.out.printf("Безударных служебных слов:  %d%n", counters.unstressed);
+            System.out.printf("С пометой «тур» — связь с турецким: %d%n", counters.turkishOrigins);
             System.out.printf("%nВариантов ударения сохранено: %d%n", counters.accentVariants);
         }
     }
@@ -131,6 +135,10 @@ public final class MigrateToPostgres {
         long wordId = w.insertWord(entry, gender, status, row.name(), homonymIndex,
                 reasons.isEmpty() ? null : String.join(", ", reasons), unstressed);
         c.words++;
+        if (entry.grammar().contains(TURKISH_MARK)) {
+            w.insertTurkishOrigin(wordId);
+            c.turkishOrigins++;
+        }
         if (!reasons.isEmpty()) {
             c.needsReview++;
         }
@@ -254,6 +262,7 @@ public final class MigrateToPostgres {
         private final PreparedStatement translation;
         private final PreparedStatement example;
         private final PreparedStatement form;
+        private final PreparedStatement turkishOrigin;
 
         Writers(Connection pg) throws SQLException {
             word = pg.prepareStatement("""
@@ -278,6 +287,9 @@ public final class MigrateToPostgres {
                     "insert into word_form (word_id, form, form_plain, grammar, source, "
                             + "accent_source, is_preferred) values (?, ?, ?, ?, "
                             + "cast(? as data_source), cast(? as data_source), ?)");
+            turkishOrigin = pg.prepareStatement("""
+                    insert into word_root (word_id, kind, note, source)
+                    values (?, 'TURKISH', 'турецкий, заимствовано; помета словаря «тур.»', 'SOURCE_DICTIONARY')""");
         }
 
         long insertWord(Entry entry, Gender gender, String status, String sourceKey,
@@ -341,6 +353,11 @@ public final class MigrateToPostgres {
             form.executeUpdate();
         }
 
+        void insertTurkishOrigin(long wordId) throws SQLException {
+            turkishOrigin.setLong(1, wordId);
+            turkishOrigin.executeUpdate();
+        }
+
         private static long returningId(PreparedStatement statement) throws SQLException {
             try (ResultSet keys = statement.executeQuery()) {
                 keys.next();
@@ -350,7 +367,7 @@ public final class MigrateToPostgres {
 
         @Override
         public void close() throws SQLException {
-            for (PreparedStatement st : List.of(word, sense, translation, example, form)) {
+            for (PreparedStatement st : List.of(word, sense, translation, example, form, turkishOrigin)) {
                 st.close();
             }
         }
@@ -371,6 +388,7 @@ public final class MigrateToPostgres {
         int unknownPos;
         int noAccent;
         int unstressed;
+        int turkishOrigins;
         int accentVariants;
     }
 

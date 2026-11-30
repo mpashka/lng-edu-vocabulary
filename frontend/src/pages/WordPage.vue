@@ -260,7 +260,7 @@ const backToSearch = computed(() => {
           <ul class="roots">
             <li v-for="(root, index) in homonym.roots" :key="index">
               <span class="root-kind">{{ rootNames[root.kind] ?? root.kind }}</span>
-              <span>{{ root.value }}</span>
+              <span v-if="root.value">{{ root.value }}</span>
               <small v-if="root.note">{{ root.note }}</small>
             </li>
           </ul>
