@@ -1,20 +1,18 @@
 package org.mpashka.vocabulary.importer;
 
 import org.mpashka.vocabulary.core.Serbian;
+import org.mpashka.vocabulary.importer.HeadwordForms.Headword;
+import org.mpashka.vocabulary.importer.HeadwordForms.HeadwordForm;
+import org.mpashka.vocabulary.importer.TsvRows.Row;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 
@@ -41,10 +39,7 @@ public final class HjpAccents {
         try (Connection pg = TargetDatabase.connect(null)) {
             pg.setAutoCommit(false);
             removePrevious(pg);
-            try (PreparedStatement select = pg.prepareStatement("""
-                         select f.id, f.word_id, f.form, f.form_plain, f.accent_source
-                           from word_form f join word w on w.id = f.word_id
-                          where w.headword_plain = ? and f.grammar = 'nom.sg'""");
+            try (HeadwordForms headwordForms = new HeadwordForms(pg);
                  PreparedStatement update = pg.prepareStatement(
                          "update word_form set form = ?, accent_source = 'HJP', accent_url = ? where id = ?");
                  PreparedStatement discrepancy = pg.prepareStatement("""
@@ -52,47 +47,39 @@ public final class HjpAccents {
                              current_source, proposed_source, proposed_url)
                          values (?, 'accent.nom.sg', ?, ?, cast(? as data_source), 'HJP', ?)""")) {
                 for (Entry entry : entries) {
-                    select.setString(1, entry.headword());
-                    boolean found = false;
-                    try (ResultSet rs = select.executeQuery()) {
-                        while (rs.next()) {
-                            found = true;
-                            String outcome = apply(entry, rs, update, discrepancy);
-                            outcomes.computeIfAbsent(outcome, o -> new ArrayList<>()).add(entry.headword());
-                        }
-                    }
-                    if (!found) {
-                        outcomes.computeIfAbsent("слова нет в базе", o -> new ArrayList<>()).add(entry.headword());
-                    }
+                    List<HeadwordForm> forms = headwordForms.find(entry.headword());
+                    String outcome = forms.isEmpty() ? "слова нет в базе"
+                            : forms.size() > 1 ? "несколько слов с этими буквами — укажи номер омонима"
+                            : apply(entry, forms.getFirst(), update, discrepancy);
+                    outcomes.computeIfAbsent(outcome, o -> new ArrayList<>()).add(entry.headword().name());
                 }
             }
             pg.commit();
         }
         outcomes.forEach((outcome, words) ->
-                System.out.printf("%-40s %3d  %s%n", outcome, words.size(), String.join(", ", words)));
+                System.out.printf("%-50s %3d  %s%n", outcome, words.size(), String.join(", ", words)));
     }
 
-    private static String apply(Entry entry, ResultSet form, PreparedStatement update,
+    private static String apply(Entry entry, HeadwordForm form, PreparedStatement update,
                                 PreparedStatement discrepancy) throws SQLException {
-        Optional<String> accented = Serbian.withLatinAccents(form.getString(4), entry.accented());
+        Optional<String> accented = Serbian.withLatinAccents(form.formPlain(), entry.accented());
         if (accented.isEmpty()) {
             return "буквы HJP не совпали с нашими";
         }
-        String accentSource = form.getString(5);
-        if (accentSource == null) {
+        if (form.accentSource() == null) {
             update.setString(1, accented.get());
             update.setString(2, entry.url());
-            update.setLong(3, form.getLong(1));
+            update.setLong(3, form.id());
             update.executeUpdate();
             return "записано";
         }
-        if (WiktionaryMatch.sameTone(form.getString(3), accented.get())) {
+        if (WiktionaryMatch.sameTone(form.form(), accented.get())) {
             return "совпало с нашим ударением";
         }
-        discrepancy.setLong(1, form.getLong(2));
-        discrepancy.setString(2, form.getString(3));
+        discrepancy.setLong(1, form.wordId());
+        discrepancy.setString(2, form.form());
         discrepancy.setString(3, accented.get());
-        discrepancy.setString(4, accentSource);
+        discrepancy.setString(4, form.accentSource());
         discrepancy.setString(5, entry.url());
         discrepancy.executeUpdate();
         return "расхождение — в discrepancy";
@@ -112,24 +99,14 @@ public final class HjpAccents {
 
     private static List<Entry> readList() throws IOException {
         List<Entry> entries = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                Objects.requireNonNull(HjpAccents.class.getResourceAsStream(LIST), LIST),
-                StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.isBlank() || line.startsWith("#")) {
-                    continue;
-                }
-                String[] columns = line.split("\t");
-                if (columns.length < 3) {
-                    throw new IllegalStateException(LIST + ": нужно хотя бы три столбца через табуляцию — " + line);
-                }
-                entries.add(new Entry(columns[0], columns[1], columns[2]));
-            }
+        for (Row row : TsvRows.resource(LIST, 4)) {
+            entries.add(new Entry(Headword.of(row, 1, 2),
+                    row.required(3, "заглавное HJP со знаками ударения"),
+                    row.required(4, "ссылка на статью HJP")));
         }
         return entries;
     }
 
-    private record Entry(String headword, String accented, String url) {
+    private record Entry(Headword headword, String accented, String url) {
     }
 }

@@ -106,3 +106,12 @@ tasks.register<JavaExec>("lessonFindings") {
     mainClass = "org.mpashka.vocabulary.importer.LessonFindings"
     mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents")
 }
+
+// Отметка «ударение искали и не нашли» по выверенному списку — после всех шагов ударения (lev-79).
+tasks.register<JavaExec>("accentNotFound") {
+    group = "application"
+    description = "Отмечает формы из importer/src/main/resources/accent-not-found.tsv: ударение искали и не нашли"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.AccentNotFound"
+    mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents", "lessonFindings")
+}

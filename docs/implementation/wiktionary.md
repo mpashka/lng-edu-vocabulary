@@ -157,8 +157,8 @@ ultimately from Proto-Indo-European *wódr̥.
 ### Запись в базу
 
 `./gradlew :importer:migrate :importer:wiktionaryPartsOfSpeech :importer:wiktionaryAccents
-:importer:hjpAccents` — порядок держит Gradle; последний шаг — ударения HJP
-([sources.md](sources.md), «hjp.znanje.hr»). Сначала часть речи словам, у которых правила её не определили
+:importer:hjpAccents :importer:accentNotFound` — порядок держит Gradle; дальше ударения HJP и
+отметка «искали, не нашли» ([sources.md](sources.md), «hjp.znanje.hr»). Сначала часть речи словам, у которых правила её не определили
 ([part-of-speech.md](part-of-speech.md), «Правило 4»): слову без части речи ударений не
 подобрать. Запись ударений идёт **после** переноса
 отдельным шагом: перенос начинается с `truncate` и стёр бы её. Шаг повторяем: сначала

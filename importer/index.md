@@ -40,6 +40,10 @@ tags: "@tag:import @tag:source-db @tag:wiktionary @tag:hjp @tag:lesson-findings"
 - `HjpAccents.java` — ударение заглавного слова из hjp.znanje.hr по выверенному списку
   `src/main/resources/hjp-accents.tsv`, `./gradlew :importer:hjpAccents`
   ([sources.md](../docs/implementation/sources.md), «hjp.znanje.hr»)
+- `AccentNotFound.java` — отметка «ударение искали и не нашли» по выверенному списку
+  `src/main/resources/accent-not-found.tsv`, `./gradlew :importer:accentNotFound`
+- `HeadwordForms.java` — заглавная форма слова по буквам и номеру омонима, общее у
+  выверенных списков; `TsvRows.java` — чтение выверенного файла с проверкой строк
 - `TargetDatabase.java` — подключение к Postgres из `secrets.properties`, общее у переноса и отчётов
 
 ## Находки уроков

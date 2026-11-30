@@ -1,8 +1,8 @@
 package org.mpashka.vocabulary.importer;
 
 import org.mpashka.vocabulary.core.RootKind;
+import org.mpashka.vocabulary.importer.TsvRows.Row;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
@@ -48,7 +48,7 @@ public final class LessonFindingsParser {
 
     public static List<Accent> readAccents(String name, Reader source) throws IOException {
         List<Accent> accents = new ArrayList<>();
-        for (Row row : rows(name, source, 6)) {
+        for (Row row : TsvRows.read(name, source, 6)) {
             accents.add(new Accent(
                     row.required(1, "лемма кириллицей без ударений"),
                     row.required(2, "словоформа кириллицей без ударений"),
@@ -63,8 +63,8 @@ public final class LessonFindingsParser {
 
     public static List<Root> readRoots(String name, Reader source) throws IOException {
         List<Root> roots = new ArrayList<>();
-        for (Row row : rows(name, source, 6)) {
-            RootKind kind = row.kind(2);
+        for (Row row : TsvRows.read(name, source, 6)) {
+            RootKind kind = kind(row, 2);
             roots.add(new Root(
                     row.required(1, "лемма кириллицей без ударений"),
                     kind,
@@ -76,56 +76,10 @@ public final class LessonFindingsParser {
         return roots;
     }
 
-    private static List<Row> rows(String name, Reader source, int columns) throws IOException {
-        List<Row> rows = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(source)) {
-            String line;
-            int number = 0;
-            while ((line = reader.readLine()) != null) {
-                number++;
-                if (line.isBlank() || line.startsWith("#")) {
-                    continue;
-                }
-                String[] values = line.split("\t", -1);
-                if (values.length < columns) {
-                    throw new IllegalStateException("%s, строка %d: столбцов через табуляцию %d, нужно %d — %s"
-                            .formatted(name, number, values.length, columns, line));
-                }
-                rows.add(new Row(name, number, values));
-            }
-        }
-        return rows;
-    }
-
-    private record Row(String file, int number, String[] values) {
-
-        String required(int column, String meaning) {
-            return optional(column).orElseThrow(() -> new IllegalStateException(
-                    "%s, строка %d: столбец %d пуст, а это %s".formatted(file, number, column, meaning)));
-        }
-
-        Optional<String> optional(int column) {
-            if (column > values.length) {
-                return Optional.empty();
-            }
-            String value = values[column - 1].trim();
-            return value.isEmpty() ? Optional.empty() : Optional.of(value);
-        }
-
-        String oneOf(int column, String meaning, Set<String> allowed) {
-            String value = required(column, meaning);
-            if (!allowed.contains(value)) {
-                throw new IllegalStateException("%s, строка %d: %s «%s» не из списка %s"
-                        .formatted(file, number, meaning, value, allowed.stream().sorted().toList()));
-            }
-            return value;
-        }
-
-        RootKind kind(int column) {
-            String value = required(column, "вид связи");
-            return RootKind.find(value).orElseThrow(() -> new IllegalStateException(
-                    "%s, строка %d: вид связи «%s» не из списка %s".formatted(file, number, value,
-                            Arrays.stream(RootKind.values()).map(Enum::name).toList())));
-        }
+    private static RootKind kind(Row row, int column) {
+        String value = row.required(column, "вид связи");
+        return RootKind.find(value).orElseThrow(() -> new IllegalStateException(
+                "%s, строка %d: вид связи «%s» не из списка %s".formatted(row.file(), row.number(), value,
+                        Arrays.stream(RootKind.values()).map(Enum::name).toList())));
     }
 }
