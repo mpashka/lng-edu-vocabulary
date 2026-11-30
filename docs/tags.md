@@ -22,18 +22,19 @@ tags: "@tag:meta"
 | `@tag:accent` | Ударение: сербские акценты, заударная долгота, разбор и показ | `core/Accent`, `core/Serbian`, `frontend/` |
 | `@tag:part-of-speech` | Определение части речи | [implementation/part-of-speech.md](implementation/part-of-speech.md), `core/PartOfSpeechRules` |
 | `@tag:word-forms` | Словоформы: правила образования и поиск по ним | [implementation/word-forms.md](implementation/word-forms.md), `core/*Declension`, `core/VerbConjugation` |
-| `@tag:word-roots` | Связи слова с русскими, сербскими и историческими корнями | `backend/PostgresDictionary` (таблица пока пуста) |
+| `@tag:word-roots` | Связи слова с русскими, сербскими и историческими корнями: откуда брать, что измерено, что отброшено | [implementation/word-roots-sources.md](implementation/word-roots-sources.md), `backend/PostgresDictionary`, `importer/WiktionaryRoots` (корень и русское слово из викисловаря), `importer/WiktionaryExtract`, `core/WiktionaryParser.descendants`, `word_root` |
 | `@tag:wiktionary` | Викисловарь как источник: выгрузка, выписка сербохорватских разделов, разбор шаблонов, перенос ударения с латиницы | [implementation/wiktionary.md](implementation/wiktionary.md), `core/WiktionaryParser`, `importer/Wiktionary*` |
 | `@tag:hjp` | Hrvatski jezični portal как источник ударения: разбор ответа, выверенный список, запись в базу | [implementation/sources.md](implementation/sources.md), `importer/HjpAccents`, `V5__hjp_source.sql` |
 | `@tag:lesson-findings` | Находки уроков сербского: выверенные ударения словоформ и связи с языками, формат файла и приём в базу | [implementation/sources.md](implementation/sources.md), `importer/LessonFindings`, `importer/src/main/resources/lesson-*.tsv` |
 | `@tag:dump` | Выгрузка словаря для телефона: файл SQLite, файл разницы с прошлой версией, описание выгрузок | [specification/dump.md](specification/dump.md), [implementation/dump.md](implementation/dump.md), [implementation/deploy.md](implementation/deploy.md) (перенос), [testing/dump.md](testing/dump.md) (проверки), `importer/dump/`, `scripts/upload-dump.sh` |
 | `@tag:android` | Приложение словаря под Android: офлайн-поиск, карточка слова, обновление с сайта | [specification/dump.md](specification/dump.md) (обновление), [specification/ui.md](specification/ui.md) (раздел «Оболочка телефона»), [testing/dump.md](testing/dump.md) (проверки), [../android/index.md](../android/index.md) |
+| `@tag:text-coverage` | Прогон живого сербского текста через словарь: подготовка текста, доля найденного, разбор ненайденного по причинам | [testing/text-coverage.md](testing/text-coverage.md), `importer/TextCoverageReport`, `scripts/extract-texts.py` |
 | `@tag:import` | Конвертация исходной базы в целевую | `importer/`, [testing/rules-reports.md](testing/rules-reports.md) |
-| `@tag:llm` | Пополнение словаря через LLM | [implementation/llm.md](implementation/llm.md) |
+| `@tag:llm` | Пополнение словаря через LLM | [implementation/llm.md](implementation/llm.md), `importer/llm` (клиент Chat Completions), `importer/RootReferenceRun` (прогон по набору для сверки), `llm-providers.properties` |
 | `@tag:book-import` | Импорт книги и двуязычный перевод | пока только план, этап 11 |
 | `@tag:feedback` | Обращение к разработчику: кнопки в шапке, журнал действий, состояние в issue | [specification/ui.md](specification/ui.md), `frontend/feedback.js`, `frontend/activity.js`, `frontend/components/FeedbackButtons.vue` |
 | `@tag:deploy` | Выкладка на сервер: сборка одного артефакта, окружение, перенос данных | [implementation/deploy.md](implementation/deploy.md), `backend/ShellController`, `scripts/upload-data.sh`, `scripts/upload-dump.sh`, `home-infra @/docs/apps/vocabulary.md` |
-| `@tag:secrets` | Секреты вне git: `secrets.properties`, его шаблон и потребители | [README.md](../README.md), `secrets.properties.template`, `application.yaml`, `importer/MigrateToPostgres` |
+| `@tag:secrets` | Секреты вне git: `secrets.properties`, его шаблон и потребители | [README.md](../README.md), `secrets.properties.template`, `application.yaml`, `importer/Secrets`, `importer/MigrateToPostgres` |
 
 Заводя новый тэг — добавь строку в эту таблицу **до** того, как поставишь токен.
 Тэг — для сквозного концепта, а не для разовой детали.

@@ -1,5 +1,5 @@
 ---
-tags: "@tag:part-of-speech @tag:word-forms @tag:import @tag:source-db @tag:wiktionary"
+tags: "@tag:part-of-speech @tag:word-forms @tag:import @tag:source-db @tag:wiktionary @tag:word-roots"
 ---
 
 # Прогоны правил на исходной базе
@@ -21,7 +21,12 @@ tags: "@tag:part-of-speech @tag:word-forms @tag:import @tag:source-db @tag:wikti
 | `./gradlew :importer:runNounForms` | порождённый родительный падеж против выписанного в словаре | **96,8 %** при 1,9 варианта на слово |
 | `./gradlew :importer:runVerbForms` | порождённое настоящее время против выписанного | **91,6 %** при 2,49 варианта |
 | `./gradlew :importer:runWiktionaryAccents` | ударения викисловаря против нашей базы: покрытие, то же ли слово, совпадение с выписанными и с тоном основы; аргументы — слова для подробного показа | выписанные словоформы **96,4 %**, тон основы **98,6 %**; разбор — [wiktionary.md](../implementation/wiktionary.md), «Сверка с нашей базой» |
+| `./gradlew :importer:runRootCoverage` | связь слов с другими языками: что лежит в `word_root` по видам и источникам, сколько слов связь в викисловаре имеет и выдерживает ли сверку заглавного ударения, сколько осталось без связи | со связью **10,0 %** слов базы; разбор — [word-roots-sources.md](../implementation/word-roots-sources.md), «Отчёт о покрытии» |
 | `./gradlew :importer:runAdjectiveForms` | сколько форм родов есть готовыми и что добирают правила | формы выписаны у 7 615 статей из 7 685; правила как запасной ход — 96,0 % |
+
+Прогон, который сверяет словарь не с исходной базой, а с живым текстом, живёт на
+отдельной странице: [text-coverage.md](text-coverage.md) (`:importer:runTextCoverage`,
+найдено 69,7 % слов).
 
 Разбор чисел и решений, которые из них следуют: [../implementation/part-of-speech.md](../implementation/part-of-speech.md)
 и [../implementation/word-forms.md](../implementation/word-forms.md).
@@ -47,3 +52,35 @@ tags: "@tag:part-of-speech @tag:word-forms @tag:import @tag:source-db @tag:wikti
 единственное достоверное ударение в словоформах, и по строке видно, не растеряно ли оно
 очередной правкой. Схема целевой базы —
 [../implementation/db-schema.md](../implementation/db-schema.md).
+
+## Откуда ударение у форм — итог восполнения
+
+Задача lev-79: после переноса и всех шагов ударения
+(`:importer:wiktionaryAccents :importer:hjpAccents :importer:accentNotFound`). Повторяется
+запросом к целевой базе:
+
+```sql
+select coalesce(accent_source::text,
+                case when accent_searched_at is not null then 'не найдено' else 'не искали' end) as source,
+       count(*) filter (where grammar = 'nom.sg') as nom_sg,
+       count(*) filter (where grammar <> 'nom.sg') as other_forms
+  from word_form group by 1 order by 2 + 3 desc;
+```
+
+Локальная база, 2026-11-30:
+
+| Откуда ударение | Заглавные (`nom.sg`) | Прочие формы |
+|---|---|---|
+| старый словарь (`SOURCE_DICTIONARY`) | 46 812 | 13 137 |
+| тон основы (`RULES`, «предположительно») | — | 7 942 |
+| викисловарь (`WIKTIONARY`) | 57 | 7 557 |
+| HJP | 53 | — |
+| искали, не нашли (`accent_searched_at`) | 60 | — |
+| не искали | 65 — безударные служебные | 255 038 |
+
+255 тыс. форм правил без ударения — открытый вопрос задачи 1: викисловарь даёт ударение лишь
+малой их части, HJP — только заглавному слову. Источник для них — модель (этап 10).
+
+Расхождения (`discrepancy`, не разобраны): викисловарь — 2 388 (2 355 по заглавному слову,
+почти все — другая норма: `пру̀т` / `пру̑т`, `да̀како` / `дака̀ко`; 33 по формам), HJP — 1
+(`чудо̀вӣште` / `чу̏довӣште`, из находок уроков).

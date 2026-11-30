@@ -8,6 +8,7 @@ dependencies {
     implementation(rootProject.libs.sqlite.jdbc)
     implementation(rootProject.libs.postgresql)
     implementation(rootProject.libs.commons.compress)
+    implementation(rootProject.libs.jackson.databind)
 }
 
 application {
@@ -77,6 +78,48 @@ tasks.register<JavaExec>("wiktionaryAccents") {
     finalizedBy("lessonFindings")
 }
 
+// Связь слова с праславянским корнем и русским словом — после переноса (этап 16, задача lev-64).
+tasks.register<JavaExec>("wiktionaryRoots") {
+    group = "application"
+    description = "Записывает в word_root праславянский корень и русское слово со страницы корня"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.WiktionaryRoots"
+    maxHeapSize = "2g"
+    mustRunAfter("migrate", "wiktionaryAccents")
+    // Уборка прошлого прогона снимает все связи WIKTIONARY, и уроков тоже — урок пишется заново.
+    // Русский викисловарь сверяет свои строки с этими, поэтому пересчитывается следом.
+    finalizedBy("lessonFindings", "ruWiktionaryRoots")
+}
+
+// Выписка южнославянских статей и шаблонов этимологии из выгрузки русского викисловаря (lev-64).
+tasks.register<JavaExec>("ruWiktionaryExtract") {
+    group = "application"
+    description = "Выписывает южнославянские статьи и шаблоны этимологии русского викисловаря в .data/wiktionary"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.RuWiktionaryExtract"
+    maxHeapSize = "1g"
+}
+
+// Связь с русским словом и праформами из русского викисловаря — после англоязычного (этап 16, lev-64).
+tasks.register<JavaExec>("ruWiktionaryRoots") {
+    group = "application"
+    description = "Записывает в word_root русское слово и праформы из этимологии русского викисловаря"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.RuWiktionaryRoots"
+    maxHeapSize = "2g"
+    // Повтор связи, уже записанной другим источником, узнаётся по чужим строкам — они должны быть на месте.
+    mustRunAfter("migrate", "wiktionaryRoots", "lessonFindings")
+}
+
+// Отчёт о покрытии связями с другими языками: что в word_root, потолок викисловаря, остаток для модели.
+tasks.register<JavaExec>("runRootCoverage") {
+    group = "application"
+    description = "Считает покрытие слов связью с другими языками, ничего не меняя"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.RootCoverageReport"
+    maxHeapSize = "2g"
+}
+
 // Часть речи из викисловаря словам, у которых правила её не определили — до записи ударений.
 tasks.register<JavaExec>("wiktionaryPartsOfSpeech") {
     group = "application"
@@ -98,13 +141,40 @@ tasks.register<JavaExec>("hjpAccents") {
     finalizedBy("lessonFindings")
 }
 
+// Покрытие живого сербского текста словарём (этап 17, задача lev-66).
+// Тексты готовит scripts/extract-texts.py.
+tasks.register<JavaExec>("runTextCoverage") {
+    group = "application"
+    description = "Считает, какую долю слов живого текста словарь находит, и разбирает остальное"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.TextCoverageReport"
+    maxHeapSize = "2g"
+}
+
 // Находки уроков сербского: ударения словоформ и связи с языками — последними (задача lev-525).
 tasks.register<JavaExec>("lessonFindings") {
     group = "application"
     description = "Записывает находки уроков из importer/src/main/resources/lesson-*.tsv"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass = "org.mpashka.vocabulary.importer.LessonFindings"
-    mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents")
+    mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents", "wiktionaryRoots")
+}
+
+// Отметка «ударение искали и не нашли» по выверенному списку — после всех шагов ударения (lev-79).
+tasks.register<JavaExec>("accentNotFound") {
+    group = "application"
+    description = "Отмечает формы из importer/src/main/resources/accent-not-found.tsv: ударение искали и не нашли"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.AccentNotFound"
+    mustRunAfter("migrate", "wiktionaryAccents", "hjpAccents", "lessonFindings")
+}
+
+// Прогон модели по набору для сверки связи с корнями (этап 16, lev-64): мерки — docs/implementation/llm.md.
+tasks.register<JavaExec>("runRootReference") {
+    group = "application"
+    description = "Спрашивает модель о словах набора root-reference.tsv и сверяет ответы; --args=\"<поставщик> <модель>\""
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.RootReferenceRun"
 }
 
 // Выгрузка словаря для телефона: полная, разница с прошлой и описание выгрузок (задача lev-427).

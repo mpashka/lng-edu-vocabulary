@@ -8,6 +8,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -86,14 +88,14 @@ public class PostgresDictionary {
         // distinct: одно слово может совпасть сразу по нескольким словоформам.
         String sql = """
                 select w.id, w.headword, w.headword_plain, w.headword_latin,
-                       w.part_of_speech, w.status
+                       w.part_of_speech, w.status, %s
                 from word w
                 where %s
                 order by
                     case when w.headword_plain like ? then 0 else 1 end,
                     length(w.headword_plain), w.headword_plain
                 limit ?
-                """.formatted(where);
+                """.formatted(ACCENTED_HEADWORD, where);
         List<Object> arguments = new ArrayList<>();
         if (withSerbian) {
             arguments.add(prefix);
@@ -109,9 +111,11 @@ public class PostgresDictionary {
         arguments.add(prefix);
         arguments.add(limit);
         List<FoundWord> found = jdbc.query(sql,
-                (rs, i) -> new FoundWord(rs.getLong("id"), rs.getString("headword"),
-                        rs.getString("headword_plain"), rs.getString("headword_latin"),
-                        rs.getString("part_of_speech"), rs.getString("status"), List.of(), null),
+                (rs, i) -> {
+                    Headword headword = Headword.of(rs);
+                    return new FoundWord(rs.getLong("id"), headword.cyrillic(), rs.getString("headword_plain"),
+                            headword.latin(), rs.getString("part_of_speech"), rs.getString("status"), List.of(), null);
+                },
                 arguments.toArray());
 
         return attachTranslations(attachMatchedForms(found, prefix, matchForms));
@@ -163,12 +167,22 @@ public class PostgresDictionary {
                 && Serbian.stripCombiningAccents(word).toLowerCase().startsWith(plainPrefix);
     }
 
+    /**
+     * Ударение заглавного слова из викисловаря или HJP: в {@code word.headword} остаётся запись
+     * исходной базы (без тона), а найденное ударение лежит в заглавной форме.
+     */
+    // @tag:accent
+    private static final String ACCENTED_HEADWORD = """
+            (select f.form from word_form f
+              where f.word_id = w.id and f.grammar = 'nom.sg' and f.accent_source in ('WIKTIONARY', 'HJP')
+              order by f.id limit 1) as accented_headword""";
+
     private static final String WORD_COLUMNS = """
             select id, headword, headword_plain, headword_latin,
                    part_of_speech, status, needs_language_review, review_reason,
-                   homonym_index
+                   homonym_index, %s
             from word w
-            """;
+            """.formatted(ACCENTED_HEADWORD);
 
     /**
      * Статьи по написанию слова.
@@ -260,7 +274,7 @@ public class PostgresDictionary {
             default -> List.<String>of();
         };
 
-        return new WordCard(word.id(), word.headwordPlain(), word.headword(), word.headwordLatin(),
+        return new WordCard(word.id(), word.headwordPlain(), word.shown().cyrillic(), word.shown().latin(),
                 grammar, word.partOfSpeech(), senseCards, idioms, forms, roots, word.status(),
                 word.needsReview(), word.reviewReason(), word.homonymIndex(), matchedForm);
     }
@@ -358,14 +372,26 @@ public class PostgresDictionary {
 
     private static final RowMapper<WordRow> WORD_ROW = (rs, i) -> new WordRow(
             rs.getLong("id"), rs.getString("headword"), rs.getString("headword_plain"),
-            rs.getString("headword_latin"), rs.getString("part_of_speech"),
+            Headword.of(rs), rs.getString("part_of_speech"),
             rs.getString("status"), rs.getBoolean("needs_language_review"),
             rs.getString("review_reason"), rs.getInt("homonym_index"));
 
     // --- строки таблиц ---
-    private record WordRow(long id, String headword, String headwordPlain, String headwordLatin,
+    /** @param headword запись исходной базы — от неё строятся формы правил */
+    private record WordRow(long id, String headword, String headwordPlain, Headword shown,
                            String partOfSpeech, String status, boolean needsReview,
                            String reviewReason, int homonymIndex) {
+    }
+
+    /** Заглавное слово, как его показывать: с внешним ударением, если оно нашлось. */
+    private record Headword(String cyrillic, String latin) {
+
+        static Headword of(ResultSet rs) throws SQLException {
+            String accented = rs.getString("accented_headword");
+            return accented != null
+                    ? new Headword(accented, Serbian.toLatin(accented))
+                    : new Headword(rs.getString("headword"), rs.getString("headword_latin"));
+        }
     }
 
     private record SenseRow(long id, Integer number) {

@@ -108,7 +108,11 @@ const serbianPhrase = (form) => {
 }
 const rootNames = {
   RUSSIAN: 'Русский корень', SERBIAN: 'Сербский корень', PROTO_SLAVIC: 'Праславянский корень',
-  PROTO_INDO_EUROPEAN: 'Праиндоевропейский корень', OTHER: 'Другой родственный корень'
+  PROTO_INDO_EUROPEAN: 'Праиндоевропейский корень', PROTO_BALTO_SLAVIC: 'Прабалтославянский корень',
+  OLD_CHURCH_SLAVONIC: 'Старославянский', SLAVIC: 'Другой славянский', LATIN: 'Латинский',
+  GREEK: 'Греческий', ROMANCE: 'Романские', GERMAN: 'Немецкий', ENGLISH: 'Английский',
+  TURKISH: 'Турецкий', ARABIC: 'Арабский', PERSIAN: 'Персидский', HUNGARIAN: 'Венгерский',
+  OTHER: 'Другой родственный корень'
 }
 
 /** Возврат к поиску вместе с тем запросом, с которого пришли (параметр `from`). */
@@ -256,7 +260,7 @@ const backToSearch = computed(() => {
           <ul class="roots">
             <li v-for="(root, index) in homonym.roots" :key="index">
               <span class="root-kind">{{ rootNames[root.kind] ?? root.kind }}</span>
-              <span>{{ root.value }}</span>
+              <span v-if="root.value">{{ root.value }}</span>
               <small v-if="root.note">{{ root.note }}</small>
             </li>
           </ul>

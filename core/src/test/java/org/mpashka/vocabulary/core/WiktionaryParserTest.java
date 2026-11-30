@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /** Разметка — сокращённые подлинные статьи en.wiktionary.org (2026-10-04). */
 class WiktionaryParserTest {
@@ -129,6 +130,64 @@ class WiktionaryParserTest {
     }
 
     @Test
+    @DisplayName("родственное слово cog: язык первым параметром, перевод и пометы не берутся, ncog — не родственник")
+    void cognates() {
+        String gat = """
+                ==Serbo-Croatian==
+
+                ===Etymology===
+                Compare {{cog|ru|гать||causeway}}, {{cog|cs|hať|t=dam}}; not {{ncog|de|Gatter}}.
+
+                ===Noun===
+                {{sh-noun|gȁt|m}}
+                """;
+
+        assertThat(WiktionaryParser.serboCroatian("gat", gat).getFirst().etymons()).containsExactly(
+                new WiktionaryEntry.Etymon("cog", "ru", "гать", Optional.empty()),
+                new WiktionaryEntry.Etymon("cog", "cs", "hať", Optional.empty()));
+    }
+
+    @Test
+    @DisplayName("цепочка заимствования: язык каждого звена, читаемая запись из tr, шаблон без слова пропущен")
+    void borrowingChain() {
+        String sat = """
+                ==Serbo-Croatian==
+
+                ===Etymology===
+                {{bor+|sh|ota|ساعت|tr=saʼat}}, from {{der|sh|fa|ساعت|tr=sâ'at}}, from {{der|sh|ar|سَاعَة}}, {{der|sh|ota|-}}.
+
+                ===Noun===
+                {{sh-noun|sȁt|m}}
+                """;
+
+        assertThat(WiktionaryParser.serboCroatian("sat", sat).getFirst().etymons())
+                .extracting(WiktionaryEntry.Etymon::relation, WiktionaryEntry.Etymon::language,
+                        WiktionaryEntry.Etymon::term, WiktionaryEntry.Etymon::transliteration)
+                .containsExactly(
+                        tuple("bor", "ota", "ساعت", Optional.of("saʼat")),
+                        tuple("der", "fa", "ساعت", Optional.of("sâ'at")),
+                        tuple("der", "ar", "سَاعَة", Optional.empty()));
+    }
+
+    @Test
+    @DisplayName("калька и книжное заимствование — те же виды связи, что calque и lbor")
+    void calqueAndLearnedBorrowing() {
+        String text = """
+                ==Serbo-Croatian==
+
+                ===Etymology===
+                {{cal|sh|de|Übermensch}}, compare {{lbor|sh|la|universitas}}.
+
+                ===Noun===
+                {{sh-noun|nȃdčovjek|m}}
+                """;
+
+        assertThat(WiktionaryParser.serboCroatian("nadčovjek", text).getFirst().etymons())
+                .extracting(WiktionaryEntry.Etymon::relation, WiktionaryEntry.Etymon::term)
+                .containsExactly(tuple("cal", "Übermensch"), tuple("bor", "universitas"));
+    }
+
+    @Test
     @DisplayName("спряжение: формы по именам параметров, основа будущего времени формой не считается")
     void conjugation() {
         WiktionaryEntry raditi = WiktionaryParser.serboCroatian("raditi", RADITI).getFirst();
@@ -169,5 +228,73 @@ class WiktionaryParserTest {
     @DisplayName("нет сербохорватского раздела — нет и слов")
     void noSection() {
         assertThat(WiktionaryParser.serboCroatian("abažur", "==Slovak==\n{{sk-noun|m}}\n")).isEmpty();
+    }
+
+    /** Сокращённая подлинная страница Reconstruction:Proto-Slavic/mъlinъ (2026-10-01). */
+    private static final String MLIN = """
+            ==Proto-Slavic==
+
+            ===Etymology===
+            Borrowed from {{bor|sla-pro|goh|mulīn}}.
+
+            ====Descendants====
+            {{hrow}}
+            * South Slavic:
+            ** Church Slavonic: {{desc|cu|мълинъ|nolang=1|qq=Serbian recension}}
+            ** Old {{desc|sh|-}}
+            **: {{desc|sclang=1|sh|mlin|malin|melin}}
+            **: {{desc|sclang=1|sh|млин|малин|мелин}}
+            ** {{desc/sl-tonal|mlȃn}}
+            * West Slavic:
+            ** {{desc|zlw-opl|młyn}}
+            *** {{desc|orv|млинъ|bor=1|unc=1}}
+            **** {{desc|ru|млин|q=dialectal}}
+            ***** {{desc|uk|млин<qq:rare>}}
+
+            ===References===
+            * {{R:ru:Vasmer|млин}}
+            """;
+
+    @Test
+    @DisplayName("потомки страницы корня: язык, слово, помета")
+    void descendants() {
+        List<WiktionaryDescendant> descendants = WiktionaryParser.descendants(MLIN);
+
+        assertThat(descendants).extracting(WiktionaryDescendant::language, WiktionaryDescendant::term)
+                .contains(tuple("sh", "mlin"), tuple("sh", "malin"), tuple("sh", "млин"),
+                        tuple("ru", "млин"), tuple("orv", "млинъ"));
+        assertThat(descendants).filteredOn(d -> d.language().equals("ru"))
+                .singleElement()
+                .extracting(WiktionaryDescendant::qualifier)
+                .isEqualTo(Optional.of("dialectal"));
+        assertThat(descendants).filteredOn(d -> d.language().equals("uk"))
+                .singleElement()
+                .extracting(WiktionaryDescendant::qualifier)
+                .isEqualTo(Optional.of("rare"));
+    }
+
+    @Test
+    @DisplayName("ветвь языков без слова и ссылки на источники потомками не считаются")
+    void descendantsSkipBranchesAndReferences() {
+        assertThat(WiktionaryParser.descendants(MLIN))
+                .noneMatch(d -> d.term().equals("-") || d.language().startsWith("R:"));
+        assertThat(WiktionaryParser.descendants("==Proto-Slavic==\n\n===Etymology===\n{{desc|ru|вода}}\n"))
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("точка с запятой разделяет группы слов в вызове, а не называет слово")
+    void descendantsSkipGroupSeparator() {
+        String section = """
+                ==Proto-Slavic==
+
+                ===Descendants===
+                * East Slavic:
+                ** {{desc|ru|метла́|;|метло́<g:n>|мятло́<g:n><qq:dialectal>}}
+                """;
+
+        assertThat(WiktionaryParser.descendants(section))
+                .extracting(WiktionaryDescendant::term)
+                .containsExactly("метла́", "метло́", "мятло́");
     }
 }

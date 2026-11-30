@@ -1,16 +1,64 @@
 # Ударение заглавного слова из Hrvatski jezični portal (hjp.znanje.hr), записывает
 # ./gradlew :importer:hjpAccents. Статья выбрана по толкованию, а не по буквам: у HJP
 # под одними буквами бывает несколько статей (Àmur — река, àmūr — рыба).
-# Столбцы: наше заглавное без ударения, заглавное HJP с ударением, статья, толкование HJP.
+# Столбцы: наше заглавное без ударения, номер омонима (word.homonym_index; пусто — слово
+# с этими буквами одно), заглавное HJP с ударением, статья, толкование HJP.
 # Буенос Ајрес — ударение из произношения статьи (izg. bùenos ájres): HJP пишет Buenos Aires.
-Авала	Àvala	https://hjp.znanje.hr/index.php?show=search_by_id&id=e1tvUQ%3D%3D&keyword=Avala	planina u neposrednoj blizini Beograda
-Албанија	Àlbānija	https://hjp.znanje.hr/index.php?show=search_by_id&id=f1dgWA%3D%3D&keyword=Albanija	država u JZ dijelu Balkanskog poluotoka
-Алтај	Àltaj	https://hjp.znanje.hr/index.php?show=search_by_id&id=fFxmXg%3D%3D&keyword=Altaj	gorje u sred. Aziji
-Аму-Дарја	Ȁmu-Dárja	https://hjp.znanje.hr/index.php?show=search_by_id&id=fFhkUA%3D%3D&keyword=Amu-Darja	rijeka u srednjoj Aziji
-Амур	Àmur	https://hjp.znanje.hr/index.php?show=search_by_id&id=fFhlXQ%3D%3D&keyword=Amur	rijeka u I Aziji
-Арктик	Àrktik	https://hjp.znanje.hr/index.php?show=search_by_id&id=eltjXg%3D%3D&keyword=Arktik	područje oko Sjevernog pola
-Буенос Ајрес	bùenos ájres	https://hjp.znanje.hr/index.php?show=search_by_id&id=f15uWBY%3D&keyword=Buenos+Aires	luka i glavni grad Argentine
-Индокина	Indokína	https://hjp.znanje.hr/index.php?show=search_by_id&id=fVpkXRU%3D&keyword=Indokina	veliki poluotok u JI Aziji
-Одра	Ȍdra	https://hjp.znanje.hr/index.php?show=search_by_id&id=eFtuXhI%3D&keyword=Odra	rijeka u Češkoj i Poljskoj
-Узбек	Ùzbek	https://hjp.znanje.hr/index.php?show=search_by_id&id=f19hWRd%2F&keyword=Uzbek	stanovnik ili državljanin Uzbekistana
-Урал	Ùrāl	https://hjp.znanje.hr/index.php?show=search_by_id&id=f19jUBR9&keyword=Ural	gorje u Rusiji; rijeka u Rusiji i Kazahstanu
+# pljȗsak, pȗt: на странице HJP вместо ȗ стоит ẉ (U+1E89) — так его шрифт рисует ȗ (G mn čẉkā
+# у čȕka); викисловарь даёт pljȗsak, pȗt.
+# Пробелы данных (2026-11-30): знак долготы исходной базы у части слов стоит на ударном
+# слоге (мо̄лити — HJP mòliti, викисловарь тоже) — HJP главнее, см. docs/implementation/source-db.md.
+Авала		Àvala	https://hjp.znanje.hr/index.php?show=search_by_id&id=e1tvUQ%3D%3D&keyword=Avala	planina u neposrednoj blizini Beograda
+Албанија		Àlbānija	https://hjp.znanje.hr/index.php?show=search_by_id&id=f1dgWA%3D%3D&keyword=Albanija	država u JZ dijelu Balkanskog poluotoka
+Алтај		Àltaj	https://hjp.znanje.hr/index.php?show=search_by_id&id=fFxmXg%3D%3D&keyword=Altaj	gorje u sred. Aziji
+Аму-Дарја		Ȁmu-Dárja	https://hjp.znanje.hr/index.php?show=search_by_id&id=fFhkUA%3D%3D&keyword=Amu-Darja	rijeka u srednjoj Aziji
+Амур		Àmur	https://hjp.znanje.hr/index.php?show=search_by_id&id=fFhlXQ%3D%3D&keyword=Amur	rijeka u I Aziji
+Арктик		Àrktik	https://hjp.znanje.hr/index.php?show=search_by_id&id=eltjXg%3D%3D&keyword=Arktik	područje oko Sjevernog pola
+Буенос Ајрес		bùenos ájres	https://hjp.znanje.hr/index.php?show=search_by_id&id=f15uWBY%3D&keyword=Buenos+Aires	luka i glavni grad Argentine
+Индокина		Indokína	https://hjp.znanje.hr/index.php?show=search_by_id&id=fVpkXRU%3D&keyword=Indokina	veliki poluotok u JI Aziji
+Одра		Ȍdra	https://hjp.znanje.hr/index.php?show=search_by_id&id=eFtuXhI%3D&keyword=Odra	rijeka u Češkoj i Poljskoj
+Узбек		Ùzbek	https://hjp.znanje.hr/index.php?show=search_by_id&id=f19hWRd%2F&keyword=Uzbek	stanovnik ili državljanin Uzbekistana
+Урал		Ùrāl	https://hjp.znanje.hr/index.php?show=search_by_id&id=f19jUBR9&keyword=Ural	gorje u Rusiji; rijeka u Rusiji i Kazahstanu
+# Пробелы данных — слова без тона в исходной базе (lev-79, 2026-11-30)
+без		bȅz	https://hjp.znanje.hr/index.php?show=search_by_id&id=dl9jUQ%3D%3D&keyword=bez	reg. pamučno platno … u orijentalnim nošnjama
+ваш	2	vȃš	https://hjp.znanje.hr/index.php?show=search_by_id&id=f19hURV8&keyword=vaš	(+ srp.), v. vaška
+глава	2	gláva	https://hjp.znanje.hr/index.php?show=search_by_id&id=fFdhXBE%3D&keyword=glava	dio tijela … koji sadrži mozak
+диференцијални		dȉferencijālnī	https://hjp.znanje.hr/index.php?show=search_by_id&id=f1dmWxQ%3D&keyword=diferencijalni	mat. koji se odnosi na diferenciju/diferencijal
+допирати	3	dòpirati	https://hjp.znanje.hr/index.php?show=search_by_id&id=f1ZuURI%3D&keyword=dopirati	v. doprijeti
+дрес		drȅs	https://hjp.znanje.hr/index.php?show=search_by_id&id=fF9jWBk%3D&keyword=dres	sport prepoznatljiva sportska odjeća
+ђувеч	3	đùveč	https://hjp.znanje.hr/index.php?show=search_by_id&id=fF1mWBk%3D&keyword=đuveč	kulin. zapečeno jelo …; zemljana posuda
+зајам		zájam	https://hjp.znanje.hr/index.php?show=search_by_id&id=f15nXRB6&keyword=zajam	ono što se daje ili uzima uz obvezu da bude vraćeno
+запљувати	4	zapljùvati	https://hjp.znanje.hr/index.php?show=search_by_id&id=f15kWhJ8&keyword=zapljuvati	onečistiti pljuvanjem
+изгредник		ìzgrēdnīk	https://hjp.znanje.hr/index.php?show=search_by_id&id=fVhgXBk%3D&keyword=izgrednik	onaj koji je počinio izgred
+ју!		jȕ!	https://hjp.znanje.hr/index.php?show=search_by_id&id=el9nUBA%3D&keyword=ju	lokal., v. ih; etnol. znak veselja u kolu
+ликовни		lȉkōvnī	https://hjp.znanje.hr/index.php?show=search_by_id&id=e19uXRQ%3D&keyword=likovni	koji se odnosi na ono što se izražava likom
+метар	2	mȅtar	https://hjp.znanje.hr/index.php?show=search_by_id&id=e1pkWxU%3D&keyword=metar	3. jez. knjiž. (u poeziji) stopa stiha, mjera ritma
+молити		mòliti	https://hjp.znanje.hr/index.php?show=search_by_id&id=e1luUBY%3D&keyword=moliti	obraćati se molbom ili molitvom; moliti se
+нада	1	náda	https://hjp.znanje.hr/index.php?show=search_by_id&id=e1diWRI%3D&keyword=nada	psihičko stanje u kojem se očekuje … dobro
+назепсти		nàzēpsti	https://hjp.znanje.hr/index.php?show=search_by_id&id=eF9lURE%3D&keyword=nazepsti	reg. prehladiti se
+накрај		nàkrāj	https://hjp.znanje.hr/index.php?show=search_by_id&id=e1ZnWxA%3D&keyword=nakraj	(čega) prij. na kraju, na rubu
+низ	3	nȋz	https://hjp.znanje.hr/index.php?show=search_by_id&id=eF1uXRg%3D&keyword=niz	biseri … nanizani na nit; više osoba, predmeta jedan za drugim
+ода	1	óda	https://hjp.znanje.hr/index.php?show=search_by_id&id=eFtiWhU%3D&keyword=oda	svečana pjesma zanosa
+пет		pȇt	https://hjp.znanje.hr/index.php?show=search_by_id&id=eV5lXRQ%3D&keyword=pet	broj koji se obilježava brojkom 5
+плинара		plìnara	https://hjp.znanje.hr/index.php?show=search_by_id&id=eV1hXBk%3D&keyword=plinara	poduzeće … eksploatacijom i distribucijom plina
+пљусак		pljȗsak	https://hjp.znanje.hr/index.php?show=search_by_id&id=eV1vURU%3D&keyword=pljusak	nagla i kratkotrajna kiša, velikog intenziteta
+по		pȏ	https://hjp.znanje.hr/index.php?show=search_by_id&id=eVxmWxc%3D&keyword=po	(pȏl) čest. u zn. pola
+побољшање		poboljšánje	https://hjp.znanje.hr/index.php?show=search_by_id&id=eVxmUBg%3D&keyword=poboljšanje	promjena nabolje
+погрепсти	2	pògrepsti	https://hjp.znanje.hr/index.php?show=search_by_id&id=eVxvUBc%3D&keyword=pogrepsti	ogrepsti, ostrugati
+подмлађивати		podmlađívati	https://hjp.znanje.hr/index.php?show=search_by_id&id=eVxiURA%3D&keyword=podmlađivati	v. podmladiti
+почетница		pòčetnica	https://hjp.znanje.hr/index.php?show=search_by_id&id=eVxnUBQ%3D&keyword=početnica	v. početnik; knjiga iz koje se počinje učiti
+прам	2	prȃm	https://hjp.znanje.hr/index.php?show=search_by_id&id=eVhmXhE%3D&keyword=pram	ekspr., v. pramen
+пречишћавати		prečišćávati	https://hjp.znanje.hr/index.php?show=search_by_id&id=eVhiWxA%3D&keyword=prečišćavati	v. prečišćivati, prečistiti
+придоћи		prìdōći	https://hjp.znanje.hr/index.php?show=search_by_id&id=eVZmXBM%3D&keyword=pridoći	doći odnekle neočekivano; pristupiti
+прокљувати	4	prokljùvati	https://hjp.znanje.hr/index.php?show=search_by_id&id=dl9hWxY%3D&keyword=prokljuvati	kljujući probiti i izići iz jajeta
+прснути	2	pȑsnuti	https://hjp.znanje.hr/index.php?show=search_by_id&id=dl5vWhk%3D&keyword=prsnuti	v. prskati, prštati
+прснути	1	pȑsnuti	https://hjp.znanje.hr/index.php?show=search_by_id&id=dl5vWhk%3D&keyword=prsnuti	v. prskati, prštati [staklo će prsnuti]
+пут	4	pȗt	https://hjp.znanje.hr/index.php?show=search_by_id&id=dl1hWxg%3D&keyword=put	prij. (s G) pokazuje pravac prema komu, čemu
+разгледати	4	razglédati	https://hjp.znanje.hr/index.php?show=search_by_id&id=dltjWxQ%3D&keyword=razgledati	gledati ono što ima više dijelova
+разгледати	2	ràzgledati	https://hjp.znanje.hr/index.php?show=search_by_id&id=dltjWxU%3D&keyword=razgledati	svrš., v. razglédati
+сјајити се		sjájiti se	https://hjp.znanje.hr/index.php?show=search_by_id&id=d19vUBE%3D&keyword=sjajiti	davati … svjetlost; (se) odbijati sjaj
+урашћивати		urašćívati	https://hjp.znanje.hr/index.php?show=search_by_id&id=f19jUBd4&keyword=urašćivati	v. urasti
+хлап	2	hlȃp	https://hjp.znanje.hr/index.php?show=search_by_id&id=fVxiWRU%3D&keyword=hlap	zool. morski rak deseteronožac (Homarus vulgaris)
+дипломат		diplòmat	https://hjp.znanje.hr/index.php?show=search_by_id&id=f1diUBU%3D&keyword=diplomat	onaj koji se bavi diplomatskim poslovima
+дирижабл		dirižàbl	https://hjp.znanje.hr/index.php?show=search_by_id&id=f1djXBk%3D&keyword=diri%C5%BEabl	zrakoplov dugoljasta trupa, ispunjen plinom lakšim od zraka; cepelin
+легат	2	lègāt	https://hjp.znanje.hr/index.php?show=search_by_id&id=e19nXhI%3D&keyword=legat	onaj kojega šalje papa s posebnim zadatkom; izaslanik, poslanik
