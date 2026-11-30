@@ -77,6 +77,16 @@ tasks.register<JavaExec>("wiktionaryAccents") {
     finalizedBy("lessonFindings")
 }
 
+// Связь слова с праславянским корнем и русским словом — после переноса (этап 16, задача lev-64).
+tasks.register<JavaExec>("wiktionaryRoots") {
+    group = "application"
+    description = "Записывает в word_root праславянский корень и русское слово со страницы корня"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.mpashka.vocabulary.importer.WiktionaryRoots"
+    maxHeapSize = "2g"
+    mustRunAfter("migrate", "wiktionaryAccents")
+}
+
 // Часть речи из викисловаря словам, у которых правила её не определили — до записи ударений.
 tasks.register<JavaExec>("wiktionaryPartsOfSpeech") {
     group = "application"

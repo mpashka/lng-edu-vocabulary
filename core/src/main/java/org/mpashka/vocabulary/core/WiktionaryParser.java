@@ -2,10 +2,12 @@ package org.mpashka.vocabulary.core;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,7 +20,11 @@ public final class WiktionaryParser {
 
     private static final Pattern SECTION = Pattern.compile(
             "^==Serbo-Croatian==\\s*$(.*?)(?=^==[^=]|\\z)", Pattern.MULTILINE | Pattern.DOTALL);
-    private static final Pattern HEADER = Pattern.compile("^(={3,})\\s*(.+?)\\s*\\1\\s*$");
+    private static final Pattern HEADER = Pattern.compile("^(={2,})\\s*(.+?)\\s*\\1\\s*$");
+
+    private static final Set<String> DESCENDANT_TEMPLATES = Set.of("desc", "desctree", "descendant");
+    private static final Set<String> QUALIFIER_PARAMETERS = Set.of("q", "qq", "q1", "qq1");
+    private static final Pattern MODIFIER = Pattern.compile("<([a-z0-9]+):([^<>]*)>");
 
     private static final Map<String, PartOfSpeech> PARTS_OF_SPEECH = Map.ofEntries(
             Map.entry("Noun", PartOfSpeech.NOUN),
@@ -73,6 +79,61 @@ public final class WiktionaryParser {
             }
         }
         return drafts.stream().map(d -> d.toEntry(title)).toList();
+    }
+
+    /**
+     * Потомки из раздела «Descendants» — у праславянской реконструкции
+     * ({@code Reconstruction:Proto-Slavic/voda}) и у древнерусской статьи он устроен
+     * одинаково. Раздела нет — пустой список.
+     */
+    // @tag:word-roots
+    public static List<WiktionaryDescendant> descendants(String section) {
+        List<WiktionaryDescendant> descendants = new ArrayList<>();
+        int sectionLevel = 0;
+        for (String line : section.split("\n")) {
+            Matcher header = HEADER.matcher(line);
+            if (header.matches()) {
+                sectionLevel = header.group(2).startsWith("Descendants") ? header.group(1).length() : 0;
+            } else if (sectionLevel > 0) {
+                descendants.addAll(descendantsOf(line));
+            }
+        }
+        return descendants;
+    }
+
+    private static List<WiktionaryDescendant> descendantsOf(String line) {
+        List<WiktionaryDescendant> descendants = new ArrayList<>();
+        for (Template template : Template.all(line)) {
+            if (!DESCENDANT_TEMPLATES.contains(template.name) || template.positional.size() < 2) {
+                continue;
+            }
+            String language = template.positional.getFirst();
+            for (String value : template.positional.subList(1, template.positional.size())) {
+                String term = MODIFIER.matcher(value).replaceAll("").strip();
+                // Строка ветви языков без слова: {{desc|zle}}, {{desc|sh|-}}.
+                if (!term.isEmpty() && !term.equals("-")) {
+                    descendants.add(new WiktionaryDescendant(language, term, qualifier(template, value)));
+                }
+            }
+        }
+        return descendants;
+    }
+
+    /** Помета относится либо ко всему вызову ({@code q=dialectal}), либо к слову ({@code <qq:archaic>}). */
+    private static Optional<String> qualifier(Template template, String value) {
+        Set<String> qualifiers = new LinkedHashSet<>();
+        template.named.forEach((name, text) -> {
+            if (QUALIFIER_PARAMETERS.contains(name) && !text.isBlank()) {
+                qualifiers.add(text.strip());
+            }
+        });
+        Matcher modifier = MODIFIER.matcher(value);
+        while (modifier.find()) {
+            if (QUALIFIER_PARAMETERS.contains(modifier.group(1)) && !modifier.group(2).isBlank()) {
+                qualifiers.add(modifier.group(2).strip());
+            }
+        }
+        return qualifiers.isEmpty() ? Optional.empty() : Optional.of(String.join(", ", qualifiers));
     }
 
     private static List<WiktionaryEntry.Etymon> etymonsOf(String line) {
