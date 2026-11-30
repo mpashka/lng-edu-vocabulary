@@ -87,3 +87,30 @@ cd frontend && npm test             # преобразование кирилл�
 ```
 
 Что чем проверяется — [docs/testing/index.md](docs/testing/index.md).
+
+## Приложение Android
+
+Своя сборка Gradle в `android/` со своей обёрткой; корневой сборке Android SDK не нужен.
+`JAVA_HOME` задаётся явно: по умолчанию на машине JDK 8, а Gradle 9 требует 17+. Путь к SDK —
+`android/local.properties` (`sdk.dir=/opt/java/impl/android-sdk`), файл вне git.
+
+```bash
+cd android
+JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:check :core:check   # тесты на JVM
+JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleDebug              # app/build/outputs/apk/debug/app-debug.apk
+```
+
+Базы в APK нет: при первом запуске телефон скачивает её с сайта, потом обновляется разницей
+или целиком. Описание выгрузок — <https://recnik.srpski.pasha-home.ru/android-dump/manifest.json>,
+договор с телефоном — [docs/specification/dump.md](docs/specification/dump.md), устройство
+приложения — [android/index.md](android/index.md).
+
+Новая выгрузка собирается на ноутбуке из локальной базы и переносится на сервер:
+
+```bash
+JAVA_HOME=/opt/java/jdk-25 ./gradlew :importer:dumpSqlite             # в .data/android-dump/
+VOCABULARY_SERVER=ubuntu@92.5.226.36 ./scripts/upload-dump.sh
+```
+
+Подробности обоих шагов — [docs/implementation/deploy.md](docs/implementation/deploy.md),
+раздел «Обновить выгрузку для телефона».

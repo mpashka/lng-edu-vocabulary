@@ -1,5 +1,5 @@
 ---
-tags: "@tag:deploy"
+tags: "@tag:deploy @tag:dump"
 ---
 
 # Выкладка на сервер
