@@ -21,8 +21,9 @@ JAVA_HOME=/opt/java/jdk-25 ./gradlew :importer:test                     # сто
 cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test :app:testDebugUnitTest
 ```
 
-01.12.2026 оба набора зелёные: 20 проверок выгрузки в `importer` (всего в модуле 30) и 43 на
-стороне телефона — 34 в `android/dictionary` и 9 в `android/app`.
+01.12.2026 оба набора зелёные: 20 проверок выгрузки в `importer` (всего в модуле 30) и 50 на
+стороне телефона — 37 в `android/dictionary` и 13 в `android/app`. Числа — из
+`build/test-results/*/TEST-*.xml` прогона, а не на память.
 
 ## Сторона сайта: разница — `importer/.../dump/DumpPatchTest`
 
@@ -119,40 +120,59 @@ cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test :app:testDeb
 | `olderSchemaOnSiteIsRefusedBeforeDownload` | версия схемы на сайте ниже нашей — отказ до скачивания: за файлом не обращались вовсе, базы нет, причина записана |
 | `pageInsteadOfManifestLeavesDictionaryAsBefore` | вместо описания пришла страница перехвата Wi-Fi — `BadManifestException`, прежняя база на месте, в записанной причине сказано про Wi-Fi |
 | `failureIsRememberedUntilTheNextUpdateSucceeds` | причина отказа лежит в каталоге словаря (`DictionaryStore.readFailure`) до следующего удачного обновления, после него — убрана |
+| `progressOnlyGrowsWhenPatchTurnsIntoFullDump` | разница от чужой версии увела обновление на полную выгрузку — счёт скачанного и всего только растёт и в конце сходится: полоса на экране не едет назад |
 
-Три последние проверки следят и за тем, что отказ человек увидит: обновление по расписанию
-идёт без него, поэтому причина кладётся файлом в каталог словаря, а не только возвращается
-вызвавшему.
+За тем, что отказ человек увидит, следят `olderSchemaOnSiteIsRefusedBeforeDownload`,
+`pageInsteadOfManifestLeavesDictionaryAsBefore` и `failureIsRememberedUntilTheNextUpdateSucceeds`:
+обновление по расписанию идёт без человека, поэтому причина кладётся файлом в каталог словаря,
+а не только возвращается вызвавшему.
 
-## Сторона телефона: поиск, пока обновление держит базу — `SearchUnderUpdateTest`
+Счёт скачанного общий на всё обновление (`DownloadCount` в `DictionaryUpdater`): откат с
+цепочки разниц на полную выгрузку добавляет к прежнему счёту, а не начинает заново.
+
+## Сторона телефона: занятая база и запись об отказе — `SearchUnderUpdateTest`
 
 | Проверка | Что закрепляет |
 |---|---|
 | `searchSaysDictionaryIsBusyWhileUpdateHoldsIt` | запись держит базу — поиск и карточка отвечают `DictionaryBusyException`, а не неразборчивой ошибкой SQLite; запись кончилась — ищется как раньше |
+| `installedVersionSaysDictionaryIsBusyWhileUpdateHoldsIt` | версию базы спрашивает и интерфейс: `DictionaryStore.installed()` на занятой базе отвечает тем же `DictionaryBusyException` — раньше на экран шло «Сайт словаря недоступен: database is locked» |
+| `emptyRecordOfFailureIsNoFailure` | пустая запись об отказе читается как «отказа не было», а не как отказ без текста |
+
+Перевод `SQLITE_BUSY` в `DictionaryBusyException` лежит в одном месте —
+`Sql.readingDictionary`, — и работает на оба входа в базу: поиск и `installed()`. Саму запись
+об отказе `DictionaryStore` подменяет целиком (`ATOMIC_MOVE`), а не перезаписывает: читатель
+приходит без очереди и застал бы обрезанный файл.
 
 Поиск идёт по тому же файлу и тем же соединением только на чтение, каким его открывает
-приложение (`DictionaryStore.openReadOnly`). Ожидание блокировки тест укорачивает до 100 мс
-(`pragma busy_timeout`): проверяется, чем кончится ожидание, а не его длина; в приложении оно
-5 с. Базу занимает настоящая запись — та, которой не хватило страниц в памяти, как при
-применении большой разницы.
+приложение (`DictionaryStore.openReadOnly`). Ожидание блокировки тест укорачивает
+параметром `DictionaryStore(busyTimeoutMillis = 100)` — проверяется, чем кончится ожидание, а
+не его длина; в приложении оно 5 с. Базу занимает настоящая запись — та, которой не хватило
+страниц в памяти, как при применении большой разницы.
 
 ## Сторона телефона: экран по ходу обновления — `app/.../ScreenUpdateTest`
 
-Обязательства раздела [«Оболочка телефона»](../specification/ui.md). Проверяется
-`Screen.withUpdate` — чистая функция выбора экрана, вынесенная из `DictionaryViewModel`,
-поэтому Android для этих проверок не нужен.
+Обязательства раздела [«Оболочка телефона»](../specification/ui.md). Проверяются
+`Screen.withUpdate` и `Screen.NoDictionary.offer()` — чистые функции, вынесенные из
+`DictionaryViewModel`, поэтому Android для этих проверок не нужен.
 
 | Проверка | Что закрепляет |
 |---|---|
 | `goodUpdateSaysNothingOnSearch` | удачное обновление на поиске не показывается — «обновление не спрашивает и не хвалится» |
 | `runningUpdateIsSeenOnSearch` | ход обновления на поиске виден тому, кто сам за ним пришёл |
 | `refusedUpdateIsSeenOnSearch` | отказ обновления на поиске назван текстом, а не проглочен |
+| `refusedSearchIsSeenOnSearch` | отказ самого поиска — своё состояние (`UpdateState.SearchFailed`), а не отказ обновления: причина видна строкой состояния |
 | `updateDoesNotTouchQueryFoundOrCard` | сообщение об обновлении меняет только состояние обновления: набранное, найденное и карточка остаются — «набранное не пропадает» |
 | `firstDownloadShowsProgressInsteadOfOffer` | базы нет и скачивание пошло — вместо предложения скачать виден ход |
+| `queuedDownloadIsNotCalledProgress` | работа ждёт сети — на экране `UpdateState.Queued`, то есть очередь, а не ход с нулями: числа и полоса появляются только с настоящими байтами |
 | `firstDownloadEndsOnSearch` | первое скачивание кончилось — экран поиска с пустым запросом |
 | `endOfUpdateWithoutDictionaryKeepsTheScreen` | обновление кончилось, а базы так и нет — экран остаётся прежним |
 | `refusedFirstDownloadIsNamedWhereTheOfferWas` | первое скачивание не удалось — причина названа там, где было предложение скачать |
-| `impossibleUpdateKeepsItsScreenWhileTheWorkRetries` | обновление приложению не по силам (`UpdatePlan.AppOutdated`) — названная причина остаётся на экране, пока работа повторяется |
+| `impossibleUpdateKeepsItsScreenOnRefusalAndWhenNothingHappens` | обновление приложению не по силам (`UpdatePlan.AppOutdated`) — экран остаётся собой и когда ничего не происходит, и на отказе очередной попытки: причина уже на экране, второй текст о том же был бы миганием |
+| `impossibleUpdateGivesWayToDictionaryWhenItArrives` | база всё-таки приехала — экран «обновиться нельзя» уступает место поиску |
+| `offerIsSizeWhenKnownAndRetryAfterRefusal` | три варианта предложения на экране без базы: известен размер — `Download`, был отказ — `TryAgain`, иначе — `WaitingSize` |
+
+Надписи этих трёх вариантов — «Скачать N МБ», «Попробовать снова», «Узнаю размер…» — живут в
+`MainActivity` и тестом не закреплены: он следит за тем, какой из вариантов выбран.
 
 Поиск и карточку по готовой выгрузке закрепляет `OfflineDictionaryTest` (8 проверок:
 кириллица, латиница, словоформа, перевод подстрокой, переводы в списке найденного, парадигма
@@ -204,14 +224,22 @@ curl -sS -r 100-199 -D - -o /dev/null "$base/dict-0001.sqlite.gz"    # 206, 100 
   устройстве или в эмуляторе. `ScreenUpdateTest` закрепляет **выбор** экрана — какое состояние
   во что переходит, — а не то, как экран выглядит и читается; разметка Compose
   (`MainActivity`) тестами не затронута.
+- **Лечения испорченной базы.** Отказ назван — поиск по испорченному файлу отвечает
+  `UpdateState.SearchFailed` и причина видна строкой состояния, — но починить нечем:
+  «скачать заново» для этого случая на экране нет. `DictionaryStore.installed()` на
+  испорченном файле отвечает отказом, а не «базы нет», так что на экран предложения скачать
+  приложение само не возвращается. Проверок на это нет ни одной.
 - **`DictionaryUpdates` и `DictionaryViewModel`.** Обе опираются на Android — WorkManager и
   `ViewModel`, — а тестам на JVM для этого нужен Robolectric: в проекте он не заведён и своё
-  окружение Android качает из сети, то есть тест перестаёт быть дешёвым и воспроизводимым.
-  Поэтому решающая часть вынесена туда, где её проверяют без Android: выбор экрана — в
-  `Screen.withUpdate`, очередь обновлений и запись причины отказа — в `DictionaryStore`, ход
-  обновления — в `DictionaryUpdater`, поиск — в `OfflineDictionary`. Непроверенным остаётся
-  переходник: условия и метки работ WorkManager, перевод `WorkInfo` в состояние обновления и
-  подписка модели на него.
+  окружение Android качает из сети, а в сеть проверки выгрузки не ходят вовсе — ни
+  на стороне сайта, ни на стороне телефона. Поэтому решающая часть вынесена
+  туда, где её проверяют без Android: выбор экрана — в `Screen.withUpdate` и
+  `Screen.NoDictionary.offer()`, очередь обновлений, запись причины отказа и перевод
+  `SQLITE_BUSY` — в `DictionaryStore` и `Sql.readingDictionary`, счёт скачанного — в
+  `DictionaryUpdater`, поиск — в `OfflineDictionary`. Непроверенным остаётся переходник:
+  условия и метки работ WorkManager, перевод `WorkInfo` в состояние обновления, подписка
+  модели на него и перехват отказов в самой модели
+  (`DictionaryViewModel.readingDictionary`, выбор текста про недоступный сайт).
 - **Сборки выгрузки из Postgres.** `DumpBuilder` — шесть таблиц, материализованные
   колонки через `core/Serbian` — тестом не покрыт: ему нужна живая база. Проверялся он
   прогоном `:importer:dumpSqlite` с замером размера
@@ -227,9 +255,11 @@ curl -sS -r 100-199 -D - -o /dev/null "$base/dict-0001.sqlite.gz"    # 206, 100 
 - **Цепочки из нескольких разниц подряд.** В `patchChainGivesSameDictionaryAsFullDump`
   цепочка из одной разницы; порядок нескольких проверен только при составлении плана
   (`chainSmallerThanFullIsApplied`), но не при применении.
-- **Отката на полную выгрузку, когда разница не подошла.** `DictionaryUpdater.apply`
-  ловит отказ `DumpPatch` и качает полную выгрузку — на это проверки нет, закреплён только
-  сам отказ. При расхождении `sha256` отката нет и в самом коде: файл удаляется,
+- **Отката на полную выгрузку — только счёт скачанного.** `DictionaryUpdater.apply` ловит
+  отказ `DumpPatch` и качает полную выгрузку; `progressOnlyGrowsWhenPatchTurnsIntoFullDump`
+  доводит этот путь до поставленной базы версии 2, но следит за полосой на экране — что к
+  концу откат даёт ту же базу, что полная выгрузка, построчно не сверялось.
+  При расхождении `sha256` отката нет и в самом коде: файл удаляется,
   обновление кончается ошибкой и повторяется в следующий раз — так записано и в договоре
   ([../specification/dump.md](../specification/dump.md), «Как приложение обновляется»).
 - **Настоящего обращения по HTTP.** `HttpDumpServer` с `If-None-Match` и `Range` тестами
