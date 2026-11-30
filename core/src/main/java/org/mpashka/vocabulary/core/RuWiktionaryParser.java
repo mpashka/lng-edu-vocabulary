@@ -65,7 +65,11 @@ public final class RuWiktionaryParser {
     /** Южнославянские разделы статьи, подряд; пустая строка — их нет. */
     public static String southSlavicSections(String text) {
         StringBuilder sections = new StringBuilder();
-        SECTION.matcher(text).results().forEach(section -> sections.append(section.group()));
+        // Matcher.results() на Android появился только в API 34, а словарь живёт с API 26.
+        Matcher section = SECTION.matcher(text);
+        while (section.find()) {
+            sections.append(section.group());
+        }
         return sections.toString();
     }
 
@@ -100,7 +104,7 @@ public final class RuWiktionaryParser {
             return Optional.empty();
         }
         for (String parameter : positionalParameters(text, start + template.length() + 3)) {
-            String form = LINK.matcher(parameter).replaceAll(m -> Matcher.quoteReplacement(m.group(1))).strip();
+            String form = linkTargets(parameter).strip();
             if (form.isEmpty()) {
                 return Optional.empty();
             }
@@ -112,6 +116,21 @@ public final class RuWiktionaryParser {
             return Optional.of((first.startsWith("*") ? "" : "*") + latinLookalikes(first));
         }
         return Optional.empty();
+    }
+
+    /**
+     * Ссылки заменены целью: {@code [[*jьgra#Праславянский|игра]]} — {@code *jьgra}.
+     * Matcher.replaceAll с функцией на Android появился только в API 34, а словарь живёт с
+     * API 26; StringBuffer — потому что appendReplacement в StringBuilder тоже из API 34.
+     */
+    private static String linkTargets(String parameter) {
+        Matcher link = LINK.matcher(parameter);
+        StringBuffer targets = new StringBuffer();
+        while (link.find()) {
+            link.appendReplacement(targets, Matcher.quoteReplacement(link.group(1)));
+        }
+        link.appendTail(targets);
+        return targets.toString();
     }
 
     private static String latinLookalikes(String form) {

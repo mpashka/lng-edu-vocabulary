@@ -117,7 +117,7 @@ public final class WiktionaryParser {
             if (!DESCENDANT_TEMPLATES.contains(template.name) || template.positional.size() < 2) {
                 continue;
             }
-            String language = template.positional.getFirst();
+            String language = template.positional.get(0);
             for (String value : template.positional.subList(1, template.positional.size())) {
                 String term = MODIFIER.matcher(value).replaceAll("").strip();
                 // Слова нет: ветвь языков ({{desc|zle}}), прочерк ({{desc|sh|-}}) либо
