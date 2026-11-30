@@ -130,6 +130,24 @@ class WiktionaryParserTest {
     }
 
     @Test
+    @DisplayName("родственное слово cog: язык первым параметром, перевод и пометы не берутся, ncog — не родственник")
+    void cognates() {
+        String gat = """
+                ==Serbo-Croatian==
+
+                ===Etymology===
+                Compare {{cog|ru|гать||causeway}}, {{cog|cs|hať|t=dam}}; not {{ncog|de|Gatter}}.
+
+                ===Noun===
+                {{sh-noun|gȁt|m}}
+                """;
+
+        assertThat(WiktionaryParser.serboCroatian("gat", gat).getFirst().etymons()).containsExactly(
+                new WiktionaryEntry.Etymon("cog", "ru", "гать"),
+                new WiktionaryEntry.Etymon("cog", "cs", "hať"));
+    }
+
+    @Test
     @DisplayName("спряжение: формы по именам параметров, основа будущего времени формой не считается")
     void conjugation() {
         WiktionaryEntry raditi = WiktionaryParser.serboCroatian("raditi", RADITI).getFirst();

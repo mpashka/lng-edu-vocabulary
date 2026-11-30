@@ -25,7 +25,8 @@ import java.util.TreeMap;
  * Записывает в {@code word_root} связь «сербское слово → праславянский корень → русское
  * слово»: корень берётся из сербохорватской статьи викисловаря, а русский потомок — со
  * страницы этого корня ({@code Reconstruction:Proto-Slavic/voda}), которая перечисляет
- * потомков по языкам. Числа и оговорки — docs/implementation/word-roots-sources.md.
+ * потомков по языкам. Где страница корня русского слова не дала, оно берётся из самой статьи —
+ * родственное слово {@code {{cog|ru|…}}}. Числа и оговорки — docs/implementation/word-roots-sources.md.
  *
  * <p>Запуск после переноса: {@code ./gradlew :importer:migrate :importer:wiktionaryRoots};
  * выписки готовит {@code :importer:wiktionaryExtract}. Повторный прогон ничего не плодит и
@@ -38,6 +39,7 @@ public final class WiktionaryRoots {
     private static final String RUSSIAN = "ru";
     private static final String OLD_EAST_SLAVIC = "orv";
     private static final String SERBO_CROATIAN = "sh";
+    private static final String COGNATE_NOTE = "Родственное слово, названное в статье викисловаря";
 
     private WiktionaryRoots() {
     }
@@ -70,25 +72,35 @@ public final class WiktionaryRoots {
             return;
         }
         Optional<WiktionaryEntry.Etymon> etymon = entry.get().etymons().stream()
-                .filter(e -> e.language().equals(ROOT_LANGUAGE))
+                .filter(e -> e.language().equals(ROOT_LANGUAGE) && !e.relation().equals(WiktionaryParser.COGNATE))
                 .findFirst();
+        boolean russianFromRoot = false;
         if (etymon.isEmpty()) {
             report.add("праславянского корня в статье нет");
-            return;
+        } else {
+            russianFromRoot = applyRoot(word, entry.get(), etymon.get(), reconstructions, w, report);
         }
-        String root = withoutModifiers(etymon.get().term());
-        report.add(w.setRoot(word.id(), RootKind.PROTO_SLAVIC, root, relation(etymon.get().relation()),
-                WiktionaryMatch.url(entry.get()))
+        if (!russianFromRoot) {
+            applyCognates(word, entry.get(), w, report);
+        }
+    }
+
+    /** Корень и русские потомки с его страницы; {@code true} — страница русское слово назвала. */
+    private static boolean applyRoot(OurWord word, WiktionaryEntry entry, WiktionaryEntry.Etymon etymon,
+                                     Reconstructions reconstructions, Writers w, Report report) throws SQLException {
+        String root = withoutModifiers(etymon.term());
+        report.add(w.setRoot(word.id(), RootKind.PROTO_SLAVIC, root, relation(etymon.relation()),
+                WiktionaryMatch.url(entry))
                 ? "корень записан" : "корень уже есть с другой ссылкой — не тронут");
         Optional<Reconstructions.Page> page = reconstructions.page(root);
         if (page.isEmpty()) {
             report.add("страницы корня в викисловаре нет");
-            return;
+            return false;
         }
         List<WiktionaryDescendant> russian = reconstructions.russian(page.get());
         if (russian.isEmpty()) {
             report.add("страница корня русского потомка не называет");
-            return;
+            return false;
         }
         boolean ourWordListed = page.get().lists(SERBO_CROATIAN, word.title());
         for (WiktionaryDescendant descendant : russian) {
@@ -97,6 +109,25 @@ public final class WiktionaryRoots {
                     ? ourWordListed ? "русское слово записано"
                     : "русское слово записано, нашего слова страница корня не называет"
                     : "русское слово уже есть с другой ссылкой — не тронуто");
+        }
+        return true;
+    }
+
+    /**
+     * Русское родственное слово прямо из статьи — {@code {{cog|ru|бодня}}}: им добирается
+     * русская сторона там, где страница корня её не дала или корня в статье нет.
+     */
+    private static void applyCognates(OurWord word, WiktionaryEntry entry, Writers w, Report report)
+            throws SQLException {
+        List<String> cognates = entry.etymons().stream()
+                .filter(e -> e.relation().equals(WiktionaryParser.COGNATE) && e.language().equals(RUSSIAN))
+                .map(e -> plain(e.term()))
+                .distinct()
+                .toList();
+        for (String cognate : cognates) {
+            report.add(w.setRoot(word.id(), RootKind.RUSSIAN, cognate, COGNATE_NOTE, WiktionaryMatch.url(entry))
+                    ? "русское родственное слово из статьи записано"
+                    : "русское родственное слово уже есть с другой ссылкой — не тронуто");
         }
     }
 

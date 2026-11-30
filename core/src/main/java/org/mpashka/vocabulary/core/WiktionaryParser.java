@@ -22,6 +22,10 @@ public final class WiktionaryParser {
             "^==Serbo-Croatian==\\s*$(.*?)(?=^==[^=]|\\z)", Pattern.MULTILINE | Pattern.DOTALL);
     private static final Pattern HEADER = Pattern.compile("^(={2,})\\s*(.+?)\\s*\\1\\s*$");
 
+    private static final Set<String> ANCESTOR_TEMPLATES = Set.of("inh", "der", "bor");
+    private static final Set<String> COGNATE_TEMPLATES = Set.of("cog", "cognate");
+    /** Вид связи родственного слова в {@link WiktionaryEntry.Etymon#relation()}. */
+    public static final String COGNATE = "cog";
     private static final Set<String> DESCENDANT_TEMPLATES = Set.of("desc", "desctree", "descendant");
     private static final Set<String> QUALIFIER_PARAMETERS = Set.of("q", "qq", "q1", "qq1");
     private static final Pattern MODIFIER = Pattern.compile("<([a-z0-9]+):([^<>]*)>");
@@ -136,14 +140,19 @@ public final class WiktionaryParser {
         return qualifiers.isEmpty() ? Optional.empty() : Optional.of(String.join(", ", qualifiers));
     }
 
+    /**
+     * Предок — {@code {{inh|sh|sla-pro|*voda}}}: первым стоит язык самой статьи. Родственное
+     * слово — {@code {{cog|ru|бодня}}}: языка статьи в нём нет, первым стоит язык родственника.
+     */
     private static List<WiktionaryEntry.Etymon> etymonsOf(String line) {
         List<WiktionaryEntry.Etymon> etymons = new ArrayList<>();
         for (Template template : Template.all(line)) {
             String relation = template.name.replace("+", "");
-            if (List.of("inh", "der", "bor").contains(relation) && template.positional.size() >= 3
-                    && template.positional.get(0).equals("sh")) {
-                etymons.add(new WiktionaryEntry.Etymon(relation, template.positional.get(1),
-                        template.positional.get(2)));
+            List<String> values = template.positional;
+            if (ANCESTOR_TEMPLATES.contains(relation) && values.size() >= 3 && values.get(0).equals("sh")) {
+                etymons.add(new WiktionaryEntry.Etymon(relation, values.get(1), values.get(2)));
+            } else if (COGNATE_TEMPLATES.contains(relation) && values.size() >= 2 && !values.get(1).isEmpty()) {
+                etymons.add(new WiktionaryEntry.Etymon(COGNATE, values.get(0), values.get(1)));
             }
         }
         return etymons;
