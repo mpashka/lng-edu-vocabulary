@@ -9,10 +9,12 @@ tags: "@tag:markup @tag:accent @tag:part-of-speech @tag:word-forms @tag:wiktiona
 
 Модель словаря, разбор исходной разметки и языковые правила. Зависимостей от Spring,
 базы и сети здесь нет: `core` собирается и проверяется сам по себе, а пользуются им
-`importer`, `backend` и приложение Android — оно собирает эти же исходники уровнем Java 17
-([../android/index.md](../android/index.md)). Поэтому API новее Java 17 и методы, которых нет
-в Android 8 (`List.getFirst()` и подобные), здесь не годятся: на них падает `./gradlew :core:check`
-в `android/`.
+`importer`, `backend` и приложение Android ([../android/index.md](../android/index.md)).
+Поэтому API новее Java 17 и методы, которых нет в Android 8 (`List.getFirst()`,
+`Matcher.results()` и подобные), здесь не годятся — и это не памятка: модуль и в корневой
+сборке выпускается уровнем Java 17 и проверяется animalsniffer с сигнатурой Android 26, так
+что падает `./gradlew :core:check` и в корне, и в `android/`
+([build.gradle.kts](build.gradle.kts), [../docs/CODE_REQUIREMENTS.md](../docs/CODE_REQUIREMENTS.md)).
 
 Код: `src/main/java/org/mpashka/vocabulary/core/`, тесты: `src/test/java/…` —
 117 проверок, [../docs/testing/unit-tests.md](../docs/testing/unit-tests.md).

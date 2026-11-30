@@ -1,5 +1,8 @@
 [versions]
 java = "25"
+# Уровень выпуска модуля core: его исходники собираются и для телефона (android/core),
+# где живут с API 26 — см. core/build.gradle.kts.
+coreJava = "17"
 springBoot = "4.1.0"
 springDepMgmt = "1.1.7"
 sqliteJdbc = "3.51.0.0"
@@ -8,6 +11,9 @@ assertj = "3.27.7"
 junit = "6.1.0"
 commonsCompress = "1.28.0"
 jackson = "3.1.4"
+# Проверка API Android у модуля core — те же версии, что в android/gradle/libs.versions.toml.
+animalsniffer = "2.0.1"
+gummyBears = "0.16.0"
 
 [libraries]
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
@@ -17,7 +23,10 @@ jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+# Сигнатура API Android 26 с desugaring — чем animalsniffer проверяет core.
+gummy-bears-api = { module = "com.toasttab.android:gummy-bears-api-26", version.ref = "gummyBears" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
 spring-dep-mgmt = { id = "io.spring.dependency-management", version.ref = "springDepMgmt" }
+animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer" }

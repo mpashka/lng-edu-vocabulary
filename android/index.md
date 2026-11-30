@@ -26,8 +26,8 @@ JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleDebug              # app/build
 ## Модули
 
 - `core/` — исходники корневого [../core/](../core/index.md), собранные уровнем выпуска Java 17
-  (`options.release`): корневая сборка выпускает байт-код 25, его d8 не принимает. Копии
-  исходников нет — `srcDir` смотрит в `../../core/src/main/java`.
+  (`options.release`): байт-код 25 d8 не принимает. Копии исходников нет — `srcDir` смотрит в
+  `../../core/src/main/java`.
 - `dictionary/` — словарь без зависимостей от Android (Kotlin, JVM), поэтому проверяется
   тестами на JVM той же SQLite, что едет в APK (`androidx.sqlite:sqlite-bundled` на JVM
   подтягивает свой вариант с библиотекой под хост).
@@ -42,6 +42,15 @@ JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleDebug              # app/build
 в модулях Android, на модулях JVM она молчит (проверено: `java.util.HexFormat` в `dictionary`
 lint пропустил, animalsniffer поймал). Записи (`record`) из проверки исключены — их переписывает
 d8.
+
+🚨 **У `core` та же проверка стоит и в корневой сборке** ([../core/build.gradle.kts](../core/build.gradle.kts)):
+ломает `core` любая задача, правящая его в корне, а узнавал об этом только тот, кто потом
+собирал `android/` (так и вышло с `List.getFirst` из lev-64). Поэтому корневой `:core:check`
+сам отсекает новое: уровень выпуска Java 17 — на компиляции, animalsniffer с той же сигнатурой —
+на байт-коде. **Уровень выпуска 17 нужен и самому animalsniffer**: ASM внутри него не читает
+класс-файлы новее (на байт-коде 25 — «Unsupported class file major version 69»), и, что хуже,
+проверка в этом случае не падает, а молча ничего не проверяет. Здешняя проверка остаётся:
+она одна стоит на пути в APK.
 
 animalsniffer 2.0.1 (последний выпуск) зовёт устаревший `ReportingExtension.file(String)`, который
 Gradle 10 уберёт, поэтому `--warning-mode=fail` на `:core:check` и `:dictionary:check` падает;

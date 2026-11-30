@@ -13,6 +13,12 @@ tags: "@tag:meta"
 - **Никакой привязки к одному поставщику моделей.** Начинаем с Yandex, но обращения к
   модели идут через собственный интерфейс, а поставщик выбирается настройкой —
   [implementation/llm.md](implementation/llm.md).
+- 🚨 **В `core` нет API новее Android 26.** Эти исходники собираются и для телефона
+  ([../android/index.md](../android/index.md)), поэтому `List.getFirst`, `Matcher.results`,
+  `HexFormat` и прочее новое в них не живёт. Памяткой это не держится — ловит `:core:check`
+  корневой сборки: уровень выпуска Java 17 отсекает поздние выпуски на компиляции, а
+  animalsniffer с сигнатурой `gummy-bears-api-26:coreLib2` — то, чего нет на телефоне. Причина
+  правила в [../core/build.gradle.kts](../core/build.gradle.kts), сама проверка там же.
 
 ## Тэги в коде
 
