@@ -14,22 +14,21 @@ import kotlin.test.assertFailsWith
 
 /**
  * Поиск идёт по тому же файлу, в который пишет обновление, и тем же соединением только на
- * чтение, каким его открывает приложение.
+ * чтение, каким его открывает приложение. Ожидание блокировки укорочено: тест проверяет, чем
+ * ожидание кончится, а не сколько оно длится.
  */
 class SearchUnderUpdateTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val store by lazy { DictionaryStore(folder.root.toPath().resolve("phone"), TestDumps.driver) }
+    private val store by lazy {
+        DictionaryStore(folder.root.toPath().resolve("phone"), TestDumps.driver, busyTimeoutMillis = 100)
+    }
 
     private val dictionary by lazy {
         Files.createDirectories(store.directory)
         TestDumps.installed(store.dictionaryFile, 1, TestDumps.VERSION_1)
-        OfflineDictionary(store.openReadOnly().also {
-            // Ждать блокировку по-настоящему (5 с) тест не станет: проверяется, чем кончится
-            // ожидание, а не его длина.
-            it.execSQL("pragma busy_timeout = 100")
-        })
+        OfflineDictionary(store.openReadOnly())
     }
 
     @Test
@@ -46,6 +45,32 @@ class SearchUnderUpdateTest {
         }
 
         assertEquals(listOf("вода", "вод"), dictionary.search("вода", 10).map { it.headwordPlain })
+    }
+
+    /** Версию базы спрашивает и интерфейс: занятая база — та же занятая база, а не отказ сайта. */
+    @Test
+    fun installedVersionSaysDictionaryIsBusyWhileUpdateHoldsIt() {
+        dictionary
+        assertEquals(InstalledDictionary(1, 1), store.installed())
+
+        store.open(store.dictionaryFile).use { writer ->
+            holdDictionary(writer)
+
+            assertFailsWith<DictionaryBusyException> { store.installed() }
+
+            writer.execSQL("commit")
+        }
+    }
+
+    @Test
+    fun emptyRecordOfFailureIsNoFailure() {
+        Files.createDirectories(store.directory)
+        store.saveFailure("Сайт словаря недоступен")
+        assertEquals("Сайт словаря недоступен", store.readFailure())
+
+        Files.write(store.directory.resolve("update-failure.txt"), ByteArray(0))
+
+        assertEquals(null, store.readFailure())
     }
 
     /**

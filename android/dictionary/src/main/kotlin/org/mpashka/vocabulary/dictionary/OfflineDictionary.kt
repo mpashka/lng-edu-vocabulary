@@ -1,7 +1,6 @@
 package org.mpashka.vocabulary.dictionary
 
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.SQLiteException
 import androidx.sqlite.SQLiteStatement
 import org.mpashka.vocabulary.core.Form
 import org.mpashka.vocabulary.core.Gender
@@ -35,10 +34,10 @@ class OfflineDictionary(private val connection: SQLiteConnection) {
      * Сайт поднимает только кириллицу: его `headword_latin` хранит ударение, и `voda` не
      * совпадает с `vòda`, — здесь сравнение идёт по `headword_latin_plain` без ударений.
      */
-    fun search(query: String, limit: Int): List<FoundWord> = reading {
+    fun search(query: String, limit: Int): List<FoundWord> = readingDictionary {
         val prefix = toPlain(query.trim())
         if (prefix.isEmpty()) {
-            return@reading emptyList()
+            return@readingDictionary emptyList()
         }
         val cyrillic = prefix.codePoints().anyMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.CYRILLIC }
         // Начало строки ищется диапазоном, а не like: like в SQLite без учёта регистра
@@ -76,21 +75,11 @@ class OfflineDictionary(private val connection: SQLiteConnection) {
     }
 
     /** Слово и его омонимы — самостоятельные слова того же написания; пусто, если слова нет. */
-    fun lookupById(id: Long): List<WordCard> = reading {
+    fun lookupById(id: Long): List<WordCard> = readingDictionary {
         val word = connection.query("$WORD_COLUMNS where id = ?", id, row = this::wordRow).firstOrNull()
-            ?: return@reading emptyList()
+            ?: return@readingDictionary emptyList()
         connection.query("$WORD_COLUMNS where headword_plain = ? order by homonym_index",
             word.headwordPlain, row = this::wordRow).map(this::card)
-    }
-
-    /**
-     * Пока обновление держит базу, SQLite отказывает читателю кодом `SQLITE_BUSY`. Это не
-     * поломка словаря, и падать от неё нельзя — отказ называется своим именем.
-     */
-    private inline fun <T> reading(body: () -> T): T = try {
-        body()
-    } catch (e: SQLiteException) {
-        throw if (e.isBusy()) DictionaryBusyException(e) else e
     }
 
     /**
@@ -195,7 +184,6 @@ class OfflineDictionary(private val connection: SQLiteConnection) {
         row.getTextOrNull(8), row.getLong(9).toInt())
 
     private companion object {
-        const val SQLITE_BUSY = 5
         const val SEARCH_TRANSLATIONS = 6
         const val NOUN_DECLENSION_RULE = "noun-declension"
         const val WORD_COLUMNS = """
@@ -206,9 +194,6 @@ class OfflineDictionary(private val connection: SQLiteConnection) {
 
         fun toPlain(text: String): String = Serbian.stripCombiningAccents(text).lowercase(Locale.ROOT)
 
-        /** androidx.sqlite не отдаёт код ошибки полем — только в тексте: «Error code: 5, message: …». */
-        fun SQLiteException.isBusy(): Boolean =
-            message?.substringAfter("Error code: ", "")?.takeWhile(Char::isDigit)?.toIntOrNull() == SQLITE_BUSY
 
         /** Наименьшая строка больше всех строк, начинающихся с [prefix]. */
         fun prefixUpperBound(prefix: String): String {

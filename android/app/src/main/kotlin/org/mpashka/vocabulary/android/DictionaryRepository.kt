@@ -36,6 +36,9 @@ class DictionaryRepository(directory: Path) {
     /** Чем кончилась последняя попытка обновления, если она не удалась. */
     suspend fun updateFailure(): String? = withContext(Dispatchers.IO) { store.readFailure() }
 
+    /** Начинается новая попытка — прежний отказ больше не про неё. */
+    suspend fun removeUpdateFailure() = withContext(Dispatchers.IO) { store.saveFailure(null) }
+
     suspend fun search(query: String): List<FoundWord> = withContext(reader) { open().search(query, SEARCH_LIMIT) }
 
     suspend fun lookupById(id: Long): List<WordCard> = withContext(reader) { open().lookupById(id) }

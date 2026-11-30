@@ -1,8 +1,26 @@
 package org.mpashka.vocabulary.dictionary
 
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteException
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
+
+private const val SQLITE_BUSY = 5
+
+/**
+ * Пока обновление держит базу, SQLite отказывает кодом `SQLITE_BUSY`. Это не поломка словаря,
+ * и падать от неё нельзя — отказ называется своим именем, чтобы интерфейс сказал про обновление,
+ * а не про сайт.
+ */
+internal inline fun <T> readingDictionary(body: () -> T): T = try {
+    body()
+} catch (e: SQLiteException) {
+    throw if (e.isBusy()) DictionaryBusyException(e) else e
+}
+
+/** androidx.sqlite не отдаёт код ошибки полем — только в тексте: «Error code: 5, message: …». */
+internal fun SQLiteException.isBusy(): Boolean =
+    message?.substringAfter("Error code: ", "")?.takeWhile(Char::isDigit)?.toIntOrNull() == SQLITE_BUSY
 
 internal fun SQLiteStatement.bindAll(arguments: List<Any?>) {
     arguments.forEachIndexed { i, value ->

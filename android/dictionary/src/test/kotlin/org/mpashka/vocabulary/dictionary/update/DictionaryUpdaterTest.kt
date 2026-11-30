@@ -146,6 +146,24 @@ class DictionaryUpdaterTest {
         assertEquals(null, store.readFailure())
     }
 
+    /** Разница от чужой версии уводит обновление на полную выгрузку: полоса на экране не едет назад. */
+    @Test
+    fun progressOnlyGrowsWhenPatchTurnsIntoFullDump() {
+        server.publishFull(1, TestDumps.VERSION_1)
+        update()
+        server.publishFull(2, TestDumps.VERSION_2)
+        server.publishPatch(1, 2, TestDumps.PATCH_1_2, fileBaseVersion = 5)
+        val steps = mutableListOf<Pair<Long, Long>>()
+
+        updater.update { downloaded, total -> steps += downloaded to total }
+
+        assertEquals(InstalledDictionary(2, 1), store.installed())
+        assertTrue(steps.size > 1, "ход скачивания не сообщался: $steps")
+        assertTrue(steps.zipWithNext().all { (a, b) -> b.first >= a.first && b.second >= a.second },
+            "скачанное или всего уменьшилось: $steps")
+        assertEquals(steps.last().first, steps.last().second, "в конце скачано не всё: $steps")
+    }
+
     private fun update(): UpdatePlan = updater.update { _, _ -> }
 
     private fun search(query: String): List<String> =
@@ -180,9 +198,11 @@ class DictionaryUpdaterTest {
             manifestVersion++
         }
 
-        fun publishPatch(from: Int, to: Int, rows: List<String>) {
+        /** @param fileBaseVersion версия в самом файле разницы — не та, что в описании, когда разница чужая */
+        fun publishPatch(from: Int, to: Int, rows: List<String>, fileBaseVersion: Int = from) {
             val name = "patch-%04d-%04d.sqlite.gz".format(from, to)
-            val bytes = gzip(TestDumps.patch(folder.newFile().toPath().also(Files::delete), from, to, rows))
+            val file = folder.newFile().toPath().also(Files::delete)
+            val bytes = gzip(TestDumps.patch(file, fileBaseVersion, to, rows))
             files[name] = bytes
             patches += PatchDump(from, to, name, bytes.size.toLong(), sha256(bytes))
             manifestVersion++

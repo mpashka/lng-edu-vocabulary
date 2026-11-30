@@ -45,18 +45,37 @@ class DictionaryUpdater(private val store: DictionaryStore, private val server: 
     }
 
     private fun apply(update: PendingUpdate, progress: Progress) {
+        val downloaded = DownloadCount(progress)
         when (val plan = update.plan) {
             UpdatePlan.UpToDate, is UpdatePlan.Impossible -> return
             is UpdatePlan.ApplyPatches -> try {
-                applyPatches(plan, progress)
+                applyPatches(plan, downloaded)
             } catch (_: DumpPatch.MismatchException) {
                 // База телефона ушла от той, к которой сайт считал разницу; договор велит
                 // взять полную выгрузку.
-                installFull(UpdatePlan.DownloadFull(checkNotNull(update.manifest).full), progress)
+                installFull(UpdatePlan.DownloadFull(checkNotNull(update.manifest).full), downloaded)
             }
-            is UpdatePlan.DownloadFull -> installFull(plan, progress)
+            is UpdatePlan.DownloadFull -> installFull(plan, downloaded)
         }
         store.saveEtag(update.etag)
+    }
+
+    /**
+     * Счёт скачанного за всё обновление. Откат с цепочки разниц на полную выгрузку добавляет к
+     * прежнему счёту, а не начинает заново: иначе полоса на экране уезжает назад.
+     */
+    private class DownloadCount(private val progress: Progress) {
+        private var done = 0L
+        private var total = 0L
+
+        fun expect(bytes: Long) {
+            total += bytes
+        }
+
+        fun add(bytes: Long) {
+            done += bytes
+            progress.onProgress(done, total)
+        }
     }
 
     /**
@@ -81,13 +100,10 @@ class DictionaryUpdater(private val store: DictionaryStore, private val server: 
         }
     }
 
-    private fun applyPatches(plan: UpdatePlan.ApplyPatches, progress: Progress) {
-        var downloaded = 0L
+    private fun applyPatches(plan: UpdatePlan.ApplyPatches, downloaded: DownloadCount) {
+        downloaded.expect(plan.downloadSize)
         for (patch in plan.patches) {
-            val compressed = downloader.download(patch) {
-                downloaded += it
-                progress.onProgress(downloaded, plan.downloadSize)
-            }
+            val compressed = downloader.download(patch, downloaded::add)
             val patchFile = store.downloads.resolve(patch.file.removeSuffix(GZ_SUFFIX))
             DumpDownloader.gunzip(compressed, patchFile)
             Files.delete(compressed)
@@ -99,12 +115,9 @@ class DictionaryUpdater(private val store: DictionaryStore, private val server: 
         }
     }
 
-    private fun installFull(plan: UpdatePlan.DownloadFull, progress: Progress) {
-        var downloaded = 0L
-        val compressed = downloader.download(plan.dump) {
-            downloaded += it
-            progress.onProgress(downloaded, plan.downloadSize)
-        }
+    private fun installFull(plan: UpdatePlan.DownloadFull, downloaded: DownloadCount) {
+        downloaded.expect(plan.downloadSize)
+        val compressed = downloader.download(plan.dump, downloaded::add)
         val prepared = store.directory.resolve(store.dictionaryFile.fileName.toString() + ".new")
         DumpDownloader.gunzip(compressed, prepared)
         Files.delete(compressed)

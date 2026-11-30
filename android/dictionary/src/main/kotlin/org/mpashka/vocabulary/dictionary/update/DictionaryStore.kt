@@ -6,8 +6,10 @@ import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import androidx.sqlite.execSQL
 import org.mpashka.vocabulary.dictionary.DumpContract
 import org.mpashka.vocabulary.dictionary.readMeta
+import org.mpashka.vocabulary.dictionary.readingDictionary
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -17,19 +19,24 @@ import kotlin.concurrent.withLock
  *
  * @tag:android
  */
-class DictionaryStore(val directory: Path, private val driver: BundledSQLiteDriver) {
+class DictionaryStore(
+    val directory: Path,
+    private val driver: BundledSQLiteDriver,
+    /** Сколько ждать занятую обновлением базу, прежде чем сказать об этом. */
+    private val busyTimeoutMillis: Long = 5_000,
+) {
     val dictionaryFile: Path = directory.resolve("dictionary.sqlite")
     val downloads: Path = directory.resolve("downloads")
     private val etagFile: Path = directory.resolve("manifest.etag")
     private val failureFile: Path = directory.resolve("update-failure.txt")
     private val updateLock = ReentrantLock()
 
-    fun installed(): InstalledDictionary? {
+    fun installed(): InstalledDictionary? = readingDictionary {
         if (!Files.exists(dictionaryFile)) {
-            return null
+            return@readingDictionary null
         }
         val meta = open(dictionaryFile).use { it.readMeta() }
-        return InstalledDictionary(
+        InstalledDictionary(
             meta.getValue(DumpContract.META_DUMP_VERSION).toInt(),
             meta.getValue(DumpContract.META_SCHEMA_VERSION).toInt(),
         )
@@ -58,21 +65,23 @@ class DictionaryStore(val directory: Path, private val driver: BundledSQLiteDriv
     fun saveFailure(failure: String?) = write(failureFile, failure)
 
     private fun read(file: Path): String? =
-        if (Files.exists(file)) Files.readAllBytes(file).decodeToString() else null
+        if (Files.exists(file)) Files.readAllBytes(file).decodeToString().ifBlank { null } else null
 
     private fun write(file: Path, text: String?) {
         Files.createDirectories(directory)
         if (text == null) {
             Files.deleteIfExists(file)
-        } else {
-            Files.write(file, text.encodeToByteArray())
+            return
         }
+        // Читатель приходит без очереди, а Files.write сначала обрезает файл — он прочёл бы
+        // пустую строку вместо текста. Поэтому файл подменяется целиком.
+        val fresh = Files.createTempFile(directory, file.fileName.toString(), ".new")
+        Files.write(fresh, text.encodeToByteArray())
+        Files.move(fresh, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
-    private companion object {
-        /** Обновление пишет в базу, пока интерфейс из неё читает: занятая база — повод подождать, а не ошибка. */
-        fun waitForLocks(connection: SQLiteConnection) {
-            connection.execSQL("pragma busy_timeout = 5000")
-        }
+    /** Обновление пишет в базу, пока интерфейс из неё читает: занятая база — повод подождать, а не ошибка. */
+    private fun waitForLocks(connection: SQLiteConnection) {
+        connection.execSQL("pragma busy_timeout = $busyTimeoutMillis")
     }
 }
