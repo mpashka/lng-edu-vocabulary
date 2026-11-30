@@ -17,7 +17,7 @@ tags: "@tag:markup @tag:accent @tag:part-of-speech @tag:word-forms @tag:wiktiona
 ([build.gradle.kts](build.gradle.kts), [../docs/CODE_REQUIREMENTS.md](../docs/CODE_REQUIREMENTS.md)).
 
 Код: `src/main/java/org/mpashka/vocabulary/core/`, тесты: `src/test/java/…` —
-117 проверок, [../docs/testing/unit-tests.md](../docs/testing/unit-tests.md).
+143 проверки, [../docs/testing/unit-tests.md](../docs/testing/unit-tests.md).
 
 ## Разбор исходной разметки
 
