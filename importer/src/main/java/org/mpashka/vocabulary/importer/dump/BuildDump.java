@@ -58,7 +58,7 @@ public final class BuildDump {
             throws SQLException, IOException {
         Path baseFile = dumps.fullFile(base);
         String baseSchema = DictionaryDump.readMeta(baseFile).get(DictionaryDump.META_SCHEMA_VERSION);
-        if (!String.valueOf(DictionaryDump.SCHEMA_VERSION).equals(baseSchema)) {
+        if (!DumpRelease.isBaseSchemaCurrent(baseSchema)) {
             System.out.printf("Схема сменилась (%s → %d): разница с версией %d не считается, "
                     + "телефоны скачают выгрузку целиком%n", baseSchema, DictionaryDump.SCHEMA_VERSION, base);
             return true;
@@ -74,9 +74,7 @@ public final class BuildDump {
         System.out.printf("Разница %d → %d: %s, %s; строк изменено %d, удалено %d%n", base, version,
                 patchCompressed.getFileName(), megabytes(patchCompressed),
                 summary.changedRows(), summary.deletedRows());
-        // Разница опирается на id из Postgres; повторный :importer:migrate перенумерует всё,
-        // и такую разницу дешевле заменить полной выгрузкой.
-        if (Files.size(patchCompressed) * 2 > Files.size(fullCompressed)) {
+        if (!DumpRelease.isPatchWorthPublishing(Files.size(patchCompressed), Files.size(fullCompressed))) {
             Files.delete(patchCompressed);
             System.out.printf("Разница больше половины полной выгрузки — не публикуется, телефоны "
                     + "скачают выгрузку целиком. Если это не ожидалось — не перенумерованы ли id "
