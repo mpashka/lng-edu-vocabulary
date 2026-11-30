@@ -48,7 +48,10 @@ object DictionaryUpdates {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
             .addTag(TAG)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+        // UPDATE, а не KEEP: работа, поставленная прежней версией приложения, иначе осталась бы
+        // без метки и без новых условий — обновление шло бы, а интерфейс его не видел.
+        WorkManager.getInstance(context)
+            .enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     fun downloadNow(context: Context) {
