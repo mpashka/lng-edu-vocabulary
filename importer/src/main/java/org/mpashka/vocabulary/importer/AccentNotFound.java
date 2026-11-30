@@ -22,7 +22,8 @@ import java.util.TreeMap;
  * выверенному списку {@code accent-not-found.tsv}: отметка ставится только словам, которые
  * действительно искали, и датой поиска, а не датой пересборки базы.
  *
- * <p>Запуск последним из шагов ударения: форма, получившая ударение, отметки не получает.
+ * <p>Запуск последним из шагов ударения: форма, получившая ударение, отметки не получает, а у
+ * слова снимается причина «нет ударения» из очереди доработки.
  */
 // @tag:accent
 public final class AccentNotFound {
@@ -52,10 +53,37 @@ public final class AccentNotFound {
                     outcomes.computeIfAbsent(outcome, o -> new ArrayList<>()).add(entry.headword().name());
                 }
             }
+            int[] review = updateReviewReason(pg);
             pg.commit();
+            System.out.printf("Причина «%s» в очереди доработки: снята у %d слов, возвращена %d%n",
+                    MigrateToPostgres.NO_ACCENT_REASON, review[0], review[1]);
         }
         outcomes.forEach((outcome, words) ->
                 System.out.printf("%-50s %3d  %s%n", outcome, words.size(), String.join(", ", words)));
+    }
+
+    /**
+     * Причина «нет ударения» — по факту, а не по переносу: ударение заглавного нашлось — причина
+     * снимается, пропало при перегонке шагов — возвращается.
+     */
+    private static int[] updateReviewReason(Connection pg) throws SQLException {
+        String reason = MigrateToPostgres.NO_ACCENT_REASON;
+        String withoutReason = "nullif(regexp_replace(regexp_replace(review_reason, '%s(, )?', ''), ', $', ''), '')"
+                .formatted(reason);
+        String headwordAccented = """
+                exists (select 1 from word_form f
+                         where f.word_id = word.id and f.grammar = 'nom.sg' and f.accent_source is not null)""";
+        try (Statement st = pg.createStatement()) {
+            int removed = st.executeUpdate("""
+                    update word set review_reason = %1$s, needs_language_review = %1$s is not null
+                     where review_reason like '%%%2$s%%' and %3$s""".formatted(withoutReason, reason, headwordAccented));
+            int returned = st.executeUpdate("""
+                    update word set review_reason = coalesce(review_reason || ', ', '') || '%1$s',
+                                    needs_language_review = true
+                     where unstressed_source is null and coalesce(review_reason, '') not like '%%%1$s%%'
+                       and not %2$s""".formatted(reason, headwordAccented));
+            return new int[] {removed, returned};
+        }
     }
 
     private static String mark(PreparedStatement mark, HeadwordForm form, LocalDate searchedOn) throws SQLException {

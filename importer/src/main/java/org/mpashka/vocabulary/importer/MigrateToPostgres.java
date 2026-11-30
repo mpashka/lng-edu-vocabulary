@@ -40,6 +40,9 @@ import java.util.Set;
 // @tag:import
 public final class MigrateToPostgres {
 
+    /** Причина в {@code word.review_reason}: у заглавного нет тона; снимает {@link AccentNotFound}. */
+    static final String NO_ACCENT_REASON = "нет ударения";
+
     public static void main(String[] args) throws SQLException {
         String sqlitePath = args.length > 0 ? args[0] : SourceReader.DEFAULT_PATH;
         String pgUrl = args.length > 1 ? args[1] : null;
@@ -118,7 +121,7 @@ public final class MigrateToPostgres {
         if (unstressed) {
             c.unstressed++;
         } else if (Accent.toneCount(entry.headword()) == 0) {
-            reasons.add("нет ударения");
+            reasons.add(NO_ACCENT_REASON);
             c.noAccent++;
         }
         boolean hasTranslation = entry.senses().stream()
