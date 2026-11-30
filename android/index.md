@@ -153,6 +153,27 @@ Gradle 10 уберёт, поэтому `--warning-mode=fail` на `:core:check` 
 
 Парадигма существительного достраивается через `core/NounDeclension`, как в карточке сайта.
 
+## Ключ подписи — только на время подписи
+
+Релизный ключ приезжает переменными окружения из vault (`cfg secret run vocabulary-android`:
+`VOCABULARY_KEYSTORE_B64`, `VOCABULARY_KEYSTORE_PASSWORD`, `VOCABULARY_KEY_ALIAS` — пароль у
+хранилища и у ключа один, их создавал один вызов `keytool`). Файл хранилища нужен Gradle на
+диске, поэтому:
+
+- раскладывает его задача `writeReleaseKeystore` — в `app/build/signing/`, правами `rw-------`,
+  и только когда переменная с ключом есть;
+- убирает `eraseReleaseKeystore` — она назначена финализатором задач подписи
+  (`validateSigningRelease`, `signRelease`, `packageRelease`, `packageReleaseBundle`) и самой
+  раскладки, поэтому идёт после них всех;
+- без переменных `assembleRelease` собирает неподписанный APK, а не падает, и файла не создаёт.
+
+Прежний вариант (`File.createTempFile` + `deleteOnExit`) оставлял ключ в `/tmp` до конца жизни
+демона Gradle — то есть надолго после сборки. Проверка: прогон
+`cfg secret run vocabulary-android -- env JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleRelease`,
+затем `apksigner verify --print-certs` — отпечаток сертификата SHA-256
+`3e6fdcd51625cc4e8e2e3919f45dfc8ad49f1731b977736d3d0c3c0b9d503cde`, и в `app/build/signing/`
+после сборки пусто.
+
 ## Резервное копирование выключено
 
 `android:allowBackup="false"` в манифесте — решение на сейчас, а не умолчание: единственное,
