@@ -55,4 +55,17 @@ class UpdatePlanTest {
     fun newerSchemaAsksToUpdateApp() {
         assertEquals(UpdatePlan.AppOutdated(2), UpdatePlan.of(manifest(schemaVersion = 2), InstalledDictionary(6, 1)))
     }
+
+    @Test
+    fun olderSchemaOnSiteIsRefusedWithNothingToDownload() {
+        val plan = UpdatePlan.of(manifest(schemaVersion = 0), null)
+
+        assertEquals(UpdatePlan.DumpOutdated(0), plan)
+        assertEquals(0, plan.downloadSize)
+    }
+
+    @Test
+    fun olderSchemaOnSiteLeavesInstalledDictionaryAlone() {
+        assertEquals(UpdatePlan.DumpOutdated(0), UpdatePlan.of(manifest(schemaVersion = 0), InstalledDictionary(6, 1)))
+    }
 }

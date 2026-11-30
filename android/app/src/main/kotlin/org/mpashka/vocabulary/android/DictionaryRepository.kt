@@ -29,9 +29,13 @@ class DictionaryRepository(directory: Path) {
     private var connection: SQLiteConnection? = null
     private var dictionary: OfflineDictionary? = null
 
-    fun updater() = DictionaryUpdater(store, HttpDumpServer(DUMP_BASE_URL))
+    /** Один на приложение: он же следит, чтобы два обновления не шли сразу. */
+    val updater: DictionaryUpdater = DictionaryUpdater(store, HttpDumpServer(DUMP_BASE_URL))
 
     suspend fun installed(): InstalledDictionary? = withContext(reader) { store.installed() }
+
+    /** Чем кончилась последняя попытка обновления, если она не удалась. */
+    suspend fun updateFailure(): String? = withContext(Dispatchers.IO) { store.readFailure() }
 
     suspend fun search(query: String): List<FoundWord> = withContext(reader) { open().search(query, SEARCH_LIMIT) }
 

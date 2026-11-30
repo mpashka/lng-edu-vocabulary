@@ -16,9 +16,27 @@ sealed interface UpdatePlan {
         override val downloadSize = 0L
     }
 
-    /** Схема выгрузки новее, чем понимает приложение: базу не трогать, просить обновить приложение. */
-    data class AppOutdated(val schemaVersion: Int) : UpdatePlan {
-        override val downloadSize = 0L
+    /**
+     * Обновиться нельзя, и это видно до скачивания: схема выгрузки на сайте не та, которую знает
+     * приложение. [reason] — что сказать человеку.
+     */
+    sealed interface Impossible : UpdatePlan {
+        val reason: String
+
+        override val downloadSize: Long
+            get() = 0L
+    }
+
+    /** Схема выгрузки новее, чем понимает приложение. */
+    data class AppOutdated(val schemaVersion: Int) : Impossible {
+        override val reason = "Словарь на сайте в формате $schemaVersion, это приложение читает " +
+            "формат ${DumpContract.SCHEMA_VERSION} — обновите приложение"
+    }
+
+    /** Схема выгрузки старее, чем читает приложение: выгрузку на сайте ещё не пересобрали. */
+    data class DumpOutdated(val schemaVersion: Int) : Impossible {
+        override val reason = "Словарь на сайте пока в формате $schemaVersion, это приложение читает " +
+            "формат ${DumpContract.SCHEMA_VERSION} — обновление будет, когда сайт пересоберёт выгрузку"
     }
 
     data class ApplyPatches(val patches: List<PatchDump>) : UpdatePlan {
@@ -33,6 +51,9 @@ sealed interface UpdatePlan {
         fun of(manifest: DumpManifest, installed: InstalledDictionary?): UpdatePlan {
             if (manifest.schemaVersion > DumpContract.SCHEMA_VERSION) {
                 return AppOutdated(manifest.schemaVersion)
+            }
+            if (manifest.schemaVersion < DumpContract.SCHEMA_VERSION) {
+                return DumpOutdated(manifest.schemaVersion)
             }
             if (installed == null || installed.schemaVersion != manifest.schemaVersion) {
                 return DownloadFull(manifest.full)

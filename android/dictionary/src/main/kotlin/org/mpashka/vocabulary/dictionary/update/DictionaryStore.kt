@@ -7,6 +7,8 @@ import org.mpashka.vocabulary.dictionary.DumpContract
 import org.mpashka.vocabulary.dictionary.readMeta
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Каталог словаря на телефоне: сама база, недокачанные файлы и `ETag` последнего
@@ -18,6 +20,8 @@ class DictionaryStore(val directory: Path, private val driver: SQLiteDriver) {
     val dictionaryFile: Path = directory.resolve("dictionary.sqlite")
     val downloads: Path = directory.resolve("downloads")
     private val etagFile: Path = directory.resolve("manifest.etag")
+    private val failureFile: Path = directory.resolve("update-failure.txt")
+    private val updateLock = ReentrantLock()
 
     fun installed(): InstalledDictionary? {
         if (!Files.exists(dictionaryFile)) {
@@ -32,14 +36,31 @@ class DictionaryStore(val directory: Path, private val driver: SQLiteDriver) {
 
     fun open(file: Path): SQLiteConnection = driver.open(file.toString()).also { waitForLocks(it) }
 
-    fun readEtag(): String? = if (Files.exists(etagFile)) Files.readAllBytes(etagFile).decodeToString() else null
+    /**
+     * Обновления каталога идут по одному: работа по расписанию и работа по кнопке — разные
+     * работы WorkManager и запускаются независимо, а пишут в одни недокачанные файлы в
+     * `downloads` и в `dictionary.sqlite.new` и подменяют одну базу. Второй вызов ждёт первого.
+     */
+    fun <T> whileUpdating(action: () -> T): T = updateLock.withLock(action)
 
-    fun saveEtag(etag: String?) {
+    fun readEtag(): String? = read(etagFile)
+
+    fun saveEtag(etag: String?) = write(etagFile, etag)
+
+    /** Чем кончилась последняя попытка обновления, если она не удалась; `null` — всё хорошо. */
+    fun readFailure(): String? = read(failureFile)
+
+    fun saveFailure(failure: String?) = write(failureFile, failure)
+
+    private fun read(file: Path): String? =
+        if (Files.exists(file)) Files.readAllBytes(file).decodeToString() else null
+
+    private fun write(file: Path, text: String?) {
         Files.createDirectories(directory)
-        if (etag == null) {
-            Files.deleteIfExists(etagFile)
+        if (text == null) {
+            Files.deleteIfExists(file)
         } else {
-            Files.write(etagFile, etag.encodeToByteArray())
+            Files.write(file, text.encodeToByteArray())
         }
     }
 

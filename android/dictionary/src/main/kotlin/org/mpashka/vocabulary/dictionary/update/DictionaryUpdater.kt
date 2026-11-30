@@ -16,17 +16,56 @@ class DictionaryUpdater(private val store: DictionaryStore, private val server: 
 
     private val downloader = DumpDownloader(server, store.downloads)
 
-    /**
-     * @param manifest `null`, когда сайт ответил «описание не менялось»
-     * @param etag метка описания — запоминается, только когда обновление прошло целиком
-     */
-    data class PendingUpdate(val plan: UpdatePlan, val manifest: DumpManifest?, val etag: String?)
-
     fun interface Progress {
         fun onProgress(downloaded: Long, total: Long)
     }
 
-    fun check(): PendingUpdate {
+    /** Что сайт предлагает сделать с базой телефона. Ничего не скачивает. */
+    fun check(): UpdatePlan = pending().plan
+
+    /**
+     * Приводит базу телефона к последней версии сайта и возвращает план, по которому
+     * действовала: [UpdatePlan.Impossible] называет причину, по которой обновления не было.
+     * Двух обновлений сразу не бывает — второй вызов ждёт первого и сверяется с сайтом заново.
+     *
+     * Чем кончилась попытка, остаётся в каталоге словаря ([DictionaryStore.readFailure]):
+     * обновление по расписанию человек не видит, а про его отказ знать должен.
+     */
+    fun update(progress: Progress): UpdatePlan = store.whileUpdating {
+        val plan = try {
+            val update = pending()
+            apply(update, progress)
+            update.plan
+        } catch (e: Exception) {
+            store.saveFailure(e.message ?: "Обновить словарь не удалось: ${e::class.simpleName}")
+            throw e
+        }
+        store.saveFailure(if (plan is UpdatePlan.Impossible) plan.reason else null)
+        plan
+    }
+
+    private fun apply(update: PendingUpdate, progress: Progress) {
+        when (val plan = update.plan) {
+            UpdatePlan.UpToDate, is UpdatePlan.Impossible -> return
+            is UpdatePlan.ApplyPatches -> try {
+                applyPatches(plan, progress)
+            } catch (_: DumpPatch.MismatchException) {
+                // База телефона ушла от той, к которой сайт считал разницу; договор велит
+                // взять полную выгрузку.
+                installFull(UpdatePlan.DownloadFull(checkNotNull(update.manifest).full), progress)
+            }
+            is UpdatePlan.DownloadFull -> installFull(plan, progress)
+        }
+        store.saveEtag(update.etag)
+    }
+
+    /**
+     * @param manifest `null`, когда сайт ответил «описание не менялось»
+     * @param etag метка описания — запоминается, только когда обновление прошло целиком
+     */
+    private data class PendingUpdate(val plan: UpdatePlan, val manifest: DumpManifest?, val etag: String?)
+
+    private fun pending(): PendingUpdate {
         val installed = store.installed()
         val previousEtag = installed?.let { store.readEtag() }
         return when (val response = server.fetchManifest(previousEtag)) {
@@ -40,21 +79,6 @@ class DictionaryUpdater(private val store: DictionaryStore, private val server: 
                 PendingUpdate(plan, manifest, response.etag)
             }
         }
-    }
-
-    fun apply(update: PendingUpdate, progress: Progress) {
-        when (val plan = update.plan) {
-            UpdatePlan.UpToDate, is UpdatePlan.AppOutdated -> return
-            is UpdatePlan.ApplyPatches -> try {
-                applyPatches(plan, progress)
-            } catch (_: DumpPatch.MismatchException) {
-                // База телефона ушла от той, к которой сайт считал разницу; договор велит
-                // взять полную выгрузку.
-                installFull(UpdatePlan.DownloadFull(checkNotNull(update.manifest).full), progress)
-            }
-            is UpdatePlan.DownloadFull -> installFull(plan, progress)
-        }
-        store.saveEtag(update.etag)
     }
 
     private fun applyPatches(plan: UpdatePlan.ApplyPatches, progress: Progress) {

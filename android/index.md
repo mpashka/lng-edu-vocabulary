@@ -16,6 +16,7 @@ Android SDK не нужен.
 ```bash
 cd android
 JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:check :core:check   # тесты на JVM и проверка API Android
+JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:testDebugUnitTest          # тесты app на JVM (без Android)
 JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleDebug              # app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -30,7 +31,10 @@ JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleDebug              # app/build
 - `dictionary/` — словарь без зависимостей от Android (Kotlin, JVM), поэтому проверяется
   тестами на JVM той же SQLite, что едет в APK (`androidx.sqlite:sqlite-bundled` на JVM
   подтягивает свой вариант с библиотекой под хост).
-- `app/` — приложение: Compose, WorkManager, соединение с базой.
+- `app/` — приложение: Compose, WorkManager, соединение с базой. Выбор экрана по ходу
+  обновления вынесен из `DictionaryViewModel` в `Screen.withUpdate` — чистую функцию без
+  Android, поэтому обязательства «Оболочки телефона» проверяются тестами на JVM
+  (`app/src/test/`, `ScreenUpdateTest`).
 
 **API Android в `core` и `dictionary` проверяет animalsniffer** с сигнатурой
 `gummy-bears-api-26:coreLib2` (API 26 плюс то, что даёт `coreLibraryDesugaring`); задача
@@ -60,24 +64,49 @@ Gradle 10 уберёт, поэтому `--warning-mode=fail` на `:core:check` 
 
 `update/` — обновление с сайта:
 
-- `DumpManifest.kt` — разбор `manifest.json`
-- `UpdatePlan.kt` — что делать: ничего, «обновите приложение», цепочка разниц или полная
+- `DumpManifest.kt` — разбор `manifest.json`; ответ не тем (страница перехвата Wi-Fi, ошибка
+  сервера) — это `BadManifestException`, то есть `IOException`: сайт недоступен, а не поломка
+- `UpdatePlan.kt` — что делать: ничего, цепочка разниц, полная выгрузка или `Impossible` —
+  обновиться нельзя и это видно до скачивания (`AppOutdated` — схема сайта новее,
+  `DumpOutdated` — старее; у обоих `reason` для человека)
 - `DumpServer.kt` — сайт за интерфейсом (тесты подменяют его); `HttpDumpServer` —
   `If-None-Match`, `Range`
 - `DumpDownloader.kt` — скачивание в `.part` с докачкой, сверка размера и sha256, распаковка gzip
-- `DictionaryStore.kt` — каталог словаря: база, недокачанные файлы, `ETag` описания
-- `DictionaryUpdater.kt` — проверка (`check`) и применение (`apply`) обновления
+- `DictionaryStore.kt` — каталог словаря: база, недокачанные файлы, `ETag` описания, отказ
+  последнего обновления (`update-failure.txt`), соединение поиска (`openReadOnly`) и очередь
+  обновлений (`whileUpdating`)
+- `DictionaryUpdater.kt` — что сайт предлагает (`check`) и обновление целиком (`update`:
+  сверка с сайтом и применение под одной блокировкой)
 
 ## Код `app`
 
 `src/main/kotlin/org/mpashka/vocabulary/android/`:
 
 - `VocabularyApplication.kt` — словарь приложения и ежедневное обновление
-- `DictionaryRepository.kt` — одно соединение только на чтение, все обращения одним потоком
-- `DictionaryUpdates.kt` — работа WorkManager: раз в сутки по сети без оплаты трафика
+- `DictionaryRepository.kt` — одно соединение только на чтение, все обращения одним потоком,
+  один `DictionaryUpdater` на приложение
+- `DictionaryUpdates.kt` — работы WorkManager: раз в сутки по сети без оплаты трафика
   (`NetworkType.UNMETERED`), по кнопке первого запуска — по любой сети
+- `Screen.kt` — экраны, ход обновления (`UpdateState`) и переход между ними (`withUpdate`)
 - `DictionaryViewModel.kt`, `MainActivity.kt` — минимальный интерфейс для проверки руками:
   первый запуск «скачать N МБ» с прогрессом, поиск, карточка. Оформления нет — веха 2
+
+## Обновление, пока словарём пользуются
+
+- **Работ обновления две, а каталог словаря один.** Работа по расписанию
+  (`dictionary-update`) и работа по кнопке (`dictionary-download`) — разные уникальные имена
+  WorkManager, поэтому запускаются независимо и могут совпасть по времени. Общее имя им не
+  подходит: уникальное имя у работы по расписанию занято всегда (она не кончается, а снова
+  встаёт в очередь), и `enqueueUniqueWork` с `ExistingWorkPolicy.KEEP` отбросил бы скачивание
+  по кнопке, а с `REPLACE` снял бы само расписание. В очередь их ставит каталог словаря — `DictionaryStore.whileUpdating`,
+  под которым идёт весь `DictionaryUpdater.update`: второй пришедший ждёт первого и сверяется с
+  сайтом заново, поэтому обычно ему уже нечего делать. Без этого две работы сходились на одном
+  файле `downloads/<файл>.part` (проверено: вторая удаляла его из-под первой,
+  `NoSuchFileException`).
+- **Отказ обновления переживает работу.** Работа по расписанию не кончается ни успехом, ни
+  отказом — между запусками она снова стоит в очереди, и `WorkInfo` её отказа не хранит. Поэтому
+  чем кончилась последняя попытка, пишет сам `DictionaryUpdater` в `update-failure.txt` каталога
+  словаря; удачное обновление запись убирает.
 
 ## Поиск на телефоне
 
@@ -102,6 +131,18 @@ Gradle 10 уберёт, поэтому `--warning-mode=fail` на `:core:check` 
   хранит ударение (`vòda`), и `voda` с ним не совпадает.
 
 Парадигма существительного достраивается через `core/NounDeclension`, как в карточке сайта.
+
+## Резервное копирование выключено
+
+`android:allowBackup="false"` в манифесте — решение на сейчас, а не умолчание: единственное,
+что приложение держит на устройстве, — словарная база (около 40 МБ), и копировать её незачем,
+она скачивается с сайта заново. Квота Android Auto Backup — 25 МБ на приложение, так что с
+базой копирование всё равно не сработало бы.
+
+Появятся свои данные человека (история, избранное — [ui.md](../docs/specification/ui.md),
+«Оболочка телефона»: «Словарная база заменяется, пользовательские данные — нет»), копирование
+включается: `allowBackup="true"` плюс правила `android:dataExtractionRules`, в которых каталог
+базы (`files/dictionary`) исключён, а база истории и избранного — нет.
 
 ## Распространение
 

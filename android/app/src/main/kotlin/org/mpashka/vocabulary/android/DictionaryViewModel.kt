@@ -4,27 +4,14 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.mpashka.vocabulary.dictionary.FoundWord
-import org.mpashka.vocabulary.dictionary.WordCard
-import java.io.IOException
-
-/** @tag:android */
-sealed interface Screen {
-    data object Loading : Screen
-
-    /** Базы на телефоне нет. [downloadSize] — `null`, пока описание выгрузок не получено. */
-    data class NoDictionary(val downloadSize: Long?, val error: String?) : Screen
-
-    data class Downloading(val downloaded: Long, val total: Long) : Screen
-
-    data class Search(val query: String, val found: List<FoundWord>, val card: List<WordCard>?) : Screen
-}
+import org.mpashka.vocabulary.dictionary.update.UpdatePlan
 
 /** @tag:android */
 class DictionaryViewModel(application: Application) : AndroidViewModel(application) {
@@ -42,7 +29,7 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
         viewModelScope.launch {
-            DictionaryUpdates.observeDownload(application).collect(::onDownload)
+            DictionaryUpdates.observeUpdates(application).collect(::onUpdate)
         }
     }
 
@@ -52,51 +39,76 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun search(query: String) {
-        val current = state.value as? Screen.Search ?: return
-        state.value = current.copy(query = query)
+        changeSearch { it.copy(query = query) }
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             val found = repository.search(query)
-            state.value = Screen.Search(query, found, null)
+            changeSearch { it.copy(query = query, found = found, card = null) }
         }
     }
 
     fun open(id: Long) {
-        val current = state.value as? Screen.Search ?: return
-        viewModelScope.launch { state.value = current.copy(card = repository.lookupById(id)) }
+        viewModelScope.launch {
+            val card = repository.lookupById(id)
+            changeSearch { it.copy(card = card) }
+        }
     }
 
-    fun closeCard() {
+    fun closeCard() = changeSearch { it.copy(card = null) }
+
+    private fun changeSearch(change: (Screen.Search) -> Screen.Search) {
         val current = state.value as? Screen.Search ?: return
-        state.value = current.copy(card = null)
+        state.value = change(current)
     }
 
     private suspend fun offerDownload(error: String? = null) {
         state.value = Screen.NoDictionary(null, error)
-        val size = try {
-            withContext(Dispatchers.IO) { repository.updater().check().plan.downloadSize }
-        } catch (e: IOException) {
+        val plan = try {
+            withContext(Dispatchers.IO) { repository.updater.check() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Сайт отвечает и не тем, чего ждали: про любой отказ человек читает на экране,
+            // а не узнаёт по закрывшемуся приложению.
             state.value = Screen.NoDictionary(null, "Сайт словаря недоступен: ${e.message}")
             return
         }
-        state.value = Screen.NoDictionary(size, error)
+        state.value = when (plan) {
+            is UpdatePlan.Impossible -> Screen.CannotDownload(plan)
+            else -> Screen.NoDictionary(plan.downloadSize, error)
+        }
     }
 
-    private suspend fun onDownload(work: WorkInfo?) {
-        when (work?.state) {
-            WorkInfo.State.RUNNING, WorkInfo.State.ENQUEUED -> if (state.value !is Screen.Search) {
-                state.value = Screen.Downloading(
-                    work.progress.getLong(DictionaryUpdates.KEY_DOWNLOADED, 0),
-                    work.progress.getLong(DictionaryUpdates.KEY_TOTAL, 0),
-                )
-            }
-            WorkInfo.State.SUCCEEDED -> if (state.value !is Screen.Search && repository.installed() != null) {
-                state.value = Screen.Search("", emptyList(), null)
-            }
-            WorkInfo.State.FAILED -> if (state.value !is Screen.Search) {
-                offerDownload(work.outputData.getString(DictionaryUpdates.KEY_ERROR) ?: "Скачать не удалось")
-            }
+    private suspend fun onUpdate(work: WorkInfo?) {
+        val update = toUpdateState(work)
+        val before = state.value
+        val installed = update == UpdateState.Done && repository.installed() != null
+        val screen = before.withUpdate(update, installed)
+        state.value = screen
+        when {
+            screen is Screen.NoDictionary && update is UpdateState.Failed -> offerDownload(update.message)
+            // После обновления список найденного читается из новой базы: человек не должен
+            // набирать запрос заново.
+            screen is Screen.Search && isRunning(before) && !isRunning(screen) -> search(screen.query)
             else -> Unit
         }
     }
+
+    private suspend fun toUpdateState(work: WorkInfo?): UpdateState {
+        if (work?.state == WorkInfo.State.RUNNING) {
+            return UpdateState.Running(
+                work.progress.getLong(DictionaryUpdates.KEY_DOWNLOADED, 0),
+                work.progress.getLong(DictionaryUpdates.KEY_TOTAL, 0),
+            )
+        }
+        val failure = repository.updateFailure()
+        return when {
+            failure != null -> UpdateState.Failed(failure)
+            work?.state == WorkInfo.State.SUCCEEDED -> UpdateState.Done
+            else -> UpdateState.Idle
+        }
+    }
+
+    private fun isRunning(screen: Screen): Boolean =
+        screen is Screen.Search && screen.update is UpdateState.Running
 }
