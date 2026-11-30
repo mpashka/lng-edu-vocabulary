@@ -19,7 +19,7 @@ JAVA_HOME=/opt/java/jdk-25 ./gradlew :importer:test                    # сто�
 cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test     # сторона телефона
 ```
 
-30.11.2026 оба набора зелёные: 14 проверок выгрузки в `importer` (всего в модуле 24)
+30.11.2026 оба набора зелёные: 20 проверок выгрузки в `importer` (всего в модуле 30)
 и 24 в `android/dictionary`.
 
 ## Сторона сайта: разница — `importer/.../dump/DumpPatchTest`
@@ -55,6 +55,17 @@ cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test     # сто
 
 Ожидаемый `sha256` в тесте — опубликованный пример для строки «abc» (FIPS 180-2), а не
 посчитанный тем же кодом.
+
+## Сторона сайта: что выпускаем — `importer/.../dump/DumpReleaseTest`
+
+| Проверка | Что закрепляет |
+|---|---|
+| `baseOfCurrentSchemaFitsPatch` | прошлая выгрузка той же версии схемы годится основанием для разницы |
+| `baseOfOtherSchemaDoesNotFitPatch` | схема сменилась — разница не считается, телефоны качают целиком |
+| `baseWithoutMetaDoesNotFitPatch` | выгрузка без `meta` основанием не годится |
+| `patchSmallerThanHalfOfFullIsPublished` | разница меньше половины сжатой полной публикуется |
+| `patchOfExactlyHalfOfFullIsPublished` | ровно половина — ещё публикуется |
+| `patchLargerThanHalfOfFullIsNotPublished` | больше половины — не публикуется (защита от перенумерации `id` повторным `:importer:migrate`) |
 
 ## Сторона телефона: применение разницы — `android/.../DumpPatchTest`
 
@@ -142,13 +153,11 @@ curl -sS -r 100-199 -D - -o /dev/null "$base/dict-0001.sqlite.gz"    # 206, 100 
   файлы создаются схемой из `DictionaryDump`, то есть той же, что в выгрузке, а строки
   вписываются вручную; на телефоне DDL в `TestDumps` — **своя копия**, и расхождение её
   со схемой выгрузки тест не поймает.
-- **Решений точки входа `BuildDump`.** Разница больше половины сжатой полной не
-  публикуется (защита от перенумерации при повторном `:importer:migrate`), разница между
-  разными версиями схемы не считается, пустая разница отменяет новую версию — всё это
-  живёт в `BuildDump.main`, которому нужен Postgres, и проверками не закрыто. Закреплены
-  только признаки, на которые эти решения опираются (`identicalDumpsGiveEmptyPatch`,
-  `refusesDumpsOfDifferentSchemas`), и тот же выбор на стороне телефона
-  (`chainLargerThanFullGivesFull`).
+- **Прочих решений точки входа `BuildDump`.** Пустая разница отменяет новую версию —
+  закреплён только признак, на который решение опирается (`identicalDumpsGiveEmptyPatch`);
+  само `BuildDump.main` тестом не покрыто, ему нужен Postgres. Правила «прошлая выгрузка
+  другой схемы основанием не годится» и «разница больше половины полной не публикуется»
+  с 30.11.2026 вынесены в `DumpRelease` и закреплены `DumpReleaseTest`.
 - **Цепочки из нескольких разниц подряд.** В `patchChainGivesSameDictionaryAsFullDump`
   цепочка из одной разницы; порядок нескольких проверен только при составлении плана
   (`chainSmallerThanFullIsApplied`), но не при применении.
