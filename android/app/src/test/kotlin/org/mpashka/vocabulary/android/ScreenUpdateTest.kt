@@ -3,6 +3,7 @@ package org.mpashka.vocabulary.android
 import org.junit.Test
 import org.mpashka.vocabulary.dictionary.update.UpdatePlan
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** Обязательства из docs/specification/ui.md, «Оболочка телефона». */
 class ScreenUpdateTest {
@@ -39,11 +40,34 @@ class ScreenUpdateTest {
 
     @Test
     fun updateDoesNotTouchQueryFoundOrCard() {
-        val screen = Screen.Search("вода", emptyList(), emptyList())
+        val screen = Screen.Search("вода", emptyList(), OpenCard(41366, emptyList()))
 
         val after = screen.withUpdate(UpdateState.Running(1, 2), installed = true)
 
         assertEquals(screen.copy(update = UpdateState.Running(1, 2)), after)
+    }
+
+    @Test
+    fun typedQueryAndOpenCardAreRemembered() {
+        val screen = Screen.Search("вода", emptyList(), OpenCard(41366, emptyList()))
+
+        assertEquals(SearchMemory("вода", 41366), screen.remember())
+        assertEquals(SearchMemory("вода", null), screen.copy(card = null).remember())
+    }
+
+    @Test
+    fun screenWithoutDictionaryHasNothingToRemember() {
+        assertNull(Screen.Loading.remember())
+        assertNull(noDictionary.remember())
+        assertNull(Screen.Downloading(UpdateState.Queued).remember())
+    }
+
+    /** Приложение закрыли и открыли снова: словарь открылся — поиск вернулся с тем же запросом. */
+    @Test
+    fun dictionaryOpenedAfterRestartReturnsWithWhatWasTyped() {
+        val screen = Screen.Loading.withUpdate(UpdateState.Done, installed = true, SearchMemory("вода", 41366))
+
+        assertEquals(Screen.Search("вода", emptyList(), null), screen)
     }
 
     @Test

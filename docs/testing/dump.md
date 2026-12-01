@@ -21,8 +21,8 @@ JAVA_HOME=/opt/java/jdk-25 ./gradlew :importer:test                     # сто
 cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test :app:testDebugUnitTest
 ```
 
-01.12.2026 оба набора зелёные: 20 проверок выгрузки в `importer` (всего в модуле 30) и 50 на
-стороне телефона — 37 в `android/dictionary` и 13 в `android/app`. Числа — из
+01.12.2026 оба набора зелёные: 20 проверок выгрузки в `importer` (всего в модуле 46) и 68 на
+стороне телефона — 51 в `android/dictionary` и 17 в `android/app`. Числа — из
 `build/test-results/*/TEST-*.xml` прогона, а не на память.
 
 ## Сторона сайта: разница — `importer/.../dump/DumpPatchTest`
@@ -170,13 +170,47 @@ cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :dictionary:test :app:testDeb
 | `impossibleUpdateKeepsItsScreenOnRefusalAndWhenNothingHappens` | обновление приложению не по силам (`UpdatePlan.AppOutdated`) — экран остаётся собой и когда ничего не происходит, и на отказе очередной попытки: причина уже на экране, второй текст о том же был бы миганием |
 | `impossibleUpdateGivesWayToDictionaryWhenItArrives` | база всё-таки приехала — экран «обновиться нельзя» уступает место поиску |
 | `offerIsSizeWhenKnownAndRetryAfterRefusal` | три варианта предложения на экране без базы: известен размер — `Download`, был отказ — `TryAgain`, иначе — `WaitingSize` |
+| `typedQueryAndOpenCardAreRemembered` | запоминаются набранное и `id` открытой статьи, и только они: найденное и саму карточку читают из базы заново |
+| `screenWithoutDictionaryHasNothingToRemember` | до поиска запоминать нечего — экраны первого скачивания памяти не оставляют |
+| `dictionaryOpenedAfterRestartReturnsWithWhatWasTyped` | приложение открыто заново: удачное обновление, о котором WorkManager помнит с прошлого запуска, возвращает поиск **с тем же запросом**, а не чистым |
 
 Надписи этих трёх вариантов — «Скачать N МБ», «Попробовать снова», «Узнаю размер…» — живут в
 `MainActivity` и тестом не закреплены: он следит за тем, какой из вариантов выбран.
 
+Рядом `DictionaryViewModelTest.modelIsBuiltByTheHarnessWithSavedState` — одна проверка
+отражением: модель создаёт `SavedStateViewModelFactory`, и конструктор `(Application,
+SavedStateHandle)` он ищет по сигнатуре. Пропади эта сигнатура — приложение упало бы при
+открытии экрана, а ни компилятор, ни остальные тесты на JVM этого не видят.
+
+## Сторона телефона: подписи помет и показ карточки — `dictionary/.../LabelsTest`
+
+Подписи на телефоне обязаны совпадать с сайтом, поэтому ожидаемые значения взяты из
+`frontend/src/labels.js` и правил [ui.md](../specification/ui.md), а не посчитаны тем же кодом.
+
+| Проверка | Что закрепляет |
+|---|---|
+| `caseLabelFollowsTheSetting` | `dat.pl` подписан по настройке «Названия падежей»: «Dativ množine · дательный, мн. ч.», «дательный, мн. ч.», «Dativ množine», `dat.pl` |
+| `caseNameIsRussianWhereverTheCaseIsNamed` | русское название падежа есть у любой падежной пометы: `gen.sg`, `loc.pl`, `nom` |
+| `markWithoutCaseHasItsOwnName` | непадежные пометы (`inf`, `praes.1sg`, `nom.sg.вариант`) названы целиком, а не разобраны как падеж |
+| `unknownMarkIsShownAsItsCode` | пометы, которой в перечне нет, показывается её код; пометы нет вовсе — «форма» |
+| `listSaysByWhichFormAndCaseTheWordWasFound` | строка списка: «нашлось по форме во́дама — дательный падеж, множественное число» |
+| `formWithoutMarkIsStillNamedInTheList` | у формы без пометы строка не обрывается на тире |
+| `partOfSpeechIsRussianAndUnknownOneIsSilent` | часть речи по-русски; `UNKNOWN` и отсутствие кода не показываются |
+| `statusIsSilentOnTheNormOfTheDictionary` | `IMPORTED` не показывается вовсе, «ждёт проверки» и «нет перевода» — показываются |
+| `languageGapIsNamedWithItsReason` | языковой пробел назван с причиной; у проверенной статьи текста нет |
+| `accentFromOutsideTheDictionaryCarriesLinkToItsSource` | ударение из викисловаря и из HJP несёт имя источника и ссылку на статью — условие лицензии |
+| `accentPutByRuleIsCalledAGuessAndTheDictionaryOneIsNotMarked` | тон, выведенный правилом, — «предположительно»; напечатанный в словаре — без пометки |
+| `sourceWithoutItsArticleIsNotShownAsLink` | источник есть, а статьи нет — ссылки нет (на сайте так же) |
+| `savedSettingIsKeptAndBrokenValueIsTheDefaultOne` | сохранённый выбор подписи читается; чужое значение равно ненастроенному — «по-сербски и по-русски» |
+| `rootKindIsRussianAndUnknownOneIsShownAsItsCode` | вид корня по-русски, неизвестный — кодом |
+
+Показ самой карточки (Compose) тестами не закреплён — проверяется руками на устройстве;
+тестами закреплено то, что он показывает: подписи, пометки и то, о чём словарь молчит.
+
 Поиск и карточку по готовой выгрузке закрепляет `OfflineDictionaryTest` (8 проверок:
-кириллица, латиница, словоформа, перевод подстрокой, переводы в списке найденного, парадигма
-в карточке, неизвестный `id`) — разбор отличий от сайта в
+кириллица, латиница, словоформа, перевод подстрокой — и без указателя формы, потому что
+объяснять нечего, переводы в списке найденного, парадигма в карточке, неизвестный `id`) —
+разбор отличий от сайта в
 [../../android/index.md](../../android/index.md), «Поиск на телефоне».
 
 ## Что проверяется руками

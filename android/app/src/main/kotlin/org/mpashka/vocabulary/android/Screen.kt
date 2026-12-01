@@ -20,10 +20,26 @@ sealed interface Screen {
     data class Search(
         val query: String,
         val found: List<FoundWord>,
-        val card: List<WordCard>?,
+        val card: OpenCard?,
         val update: UpdateState = UpdateState.Idle,
     ) : Screen
 }
+
+/** Открытая статья: слово, по которому щёлкнули ([id]), и его омонимы — самостоятельные слова. */
+data class OpenCard(val id: Long, val words: List<WordCard>)
+
+/**
+ * Набранное и открытая статья — то, что переживает поворот экрана, уход в другое приложение и
+ * пересоздание окна. Найденное и сама карточка не запоминаются: они читаются из базы заново.
+ *
+ * @tag:android
+ */
+data class SearchMemory(val query: String, val cardId: Long?)
+
+fun Screen.remember(): SearchMemory? = (this as? Screen.Search)?.let { SearchMemory(it.query, it.card?.id) }
+
+/** Экран по запомненному: найденное и карточку читает заново тот, кто этот экран показал. */
+fun SearchMemory?.screen(): Screen.Search = Screen.Search(this?.query.orEmpty(), emptyList(), null)
 
 /**
  * Что интерфейс знает про обновление словаря и про саму базу. `WorkInfo` переводится в это на
@@ -85,23 +101,22 @@ fun Screen.NoDictionary.offer(): DownloadOffer = when {
  * занимает весь экран: кроме обновления, говорить там не о чем.
  *
  * @param installed база на телефоне уже стоит; спрашивается только при [UpdateState.Done]
+ * @param memory набранное до пересоздания окна: словарь открылся — поиск возвращается с ним
  * @tag:android
  */
-fun Screen.withUpdate(update: UpdateState, installed: Boolean): Screen = when (this) {
+fun Screen.withUpdate(update: UpdateState, installed: Boolean, memory: SearchMemory? = null): Screen = when (this) {
     is Screen.Search -> copy(update = if (update == UpdateState.Done) UpdateState.Idle else update)
     // Причина, по которой обновиться нельзя, уже на экране: отказ очередной попытки её не
     // меняет, а промежуточный экран с тем же текстом был бы миганием.
     is Screen.CannotDownload -> when {
         update is UpdateState.InFlight -> Screen.Downloading(update)
-        update == UpdateState.Done && installed -> freshSearch()
+        update == UpdateState.Done && installed -> memory.screen()
         else -> this
     }
     Screen.Loading, is Screen.NoDictionary, is Screen.Downloading -> when (update) {
         UpdateState.Idle, UpdateState.HoldsDictionary, is UpdateState.SearchFailed -> this
         is UpdateState.InFlight -> Screen.Downloading(update)
-        UpdateState.Done -> if (installed) freshSearch() else this
+        UpdateState.Done -> if (installed) memory.screen() else this
         is UpdateState.Failed -> Screen.NoDictionary(null, update.message)
     }
 }
-
-private fun freshSearch() = Screen.Search("", emptyList(), null)

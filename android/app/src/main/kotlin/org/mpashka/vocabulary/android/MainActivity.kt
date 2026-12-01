@@ -1,6 +1,11 @@
 package org.mpashka.vocabulary.android
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -9,31 +14,59 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.mpashka.vocabulary.dictionary.AccentNote
+import org.mpashka.vocabulary.dictionary.Example
+import org.mpashka.vocabulary.dictionary.FormLabels
 import org.mpashka.vocabulary.dictionary.FoundWord
+import org.mpashka.vocabulary.dictionary.Sense
 import org.mpashka.vocabulary.dictionary.WordCard
+import org.mpashka.vocabulary.dictionary.WordForm
+import org.mpashka.vocabulary.dictionary.accentNote
+import org.mpashka.vocabulary.dictionary.formLabel
+import org.mpashka.vocabulary.dictionary.foundByForm
+import org.mpashka.vocabulary.dictionary.partOfSpeechName
+import org.mpashka.vocabulary.dictionary.reviewWarning
+import org.mpashka.vocabulary.dictionary.rootName
+import org.mpashka.vocabulary.dictionary.statusNote
 import org.mpashka.vocabulary.dictionary.update.UpdatePlan
+import java.text.Normalizer
 import java.util.Locale
 
 /**
- * Минимальный интерфейс для проверки руками: первый запуск, поиск, карточка. Оформление —
- * следующая веха.
+ * Поиск и карточка слова на телефоне. Правила показа — docs/specification/ui.md, оформления
+ * (своя тема, значки) пока нет.
  *
  * @tag:android
  */
@@ -47,6 +80,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 Scaffold { padding ->
                     val screen by model.screen.collectAsStateWithLifecycle()
+                    val labels by model.formLabels.collectAsStateWithLifecycle()
                     Column(Modifier.padding(padding).padding(16.dp).fillMaxSize()) {
                         when (val current = screen) {
                             Screen.Loading -> Text("Открываю словарь…")
@@ -57,7 +91,7 @@ class MainActivity : ComponentActivity() {
                                 Search(current, model::search, model::open)
                             } else {
                                 BackHandler(onBack = model::closeCard)
-                                Cards(current.card)
+                                Cards(current.card, labels, model::chooseFormLabels)
                             }
                         }
                     }
@@ -117,14 +151,26 @@ private fun Downloading(screen: Screen.Downloading) {
 
 @Composable
 private fun Search(screen: Screen.Search, onQuery: (String) -> Unit, onOpen: (Long) -> Unit) {
-    OutlinedTextField(screen.query, onQuery, Modifier.fillMaxWidth(), label = { Text("Слово, форма или перевод") })
+    val field = remember { FocusRequester() }
+    // Словарь открывают, чтобы набрать слово, поэтому клавиатура поднимается сама. С возвратом
+    // из карточки запрос уже набран — там поле в фокус не просится и список не закрывается.
+    LaunchedEffect(Unit) {
+        if (screen.query.isEmpty()) {
+            field.requestFocus()
+        }
+    }
+    OutlinedTextField(screen.query, onQuery, Modifier.fillMaxWidth().focusRequester(field),
+        label = { Text("Слово, форма или перевод") })
     UpdateLine(screen.update)
     LazyColumn {
         items(screen.found, key = FoundWord::id) { word ->
             Column(Modifier.fillMaxWidth().clickable { onOpen(word.id) }.padding(vertical = 8.dp)) {
-                Text(word.headword, style = MaterialTheme.typography.titleMedium)
-                word.matchedForm?.let { Text("${it.value()} — ${it.grammar()}", style = MaterialTheme.typography.bodySmall) }
+                Text(accented(word.headword), style = MaterialTheme.typography.titleMedium)
                 Text(word.translations.joinToString(", "))
+                word.matchedForm?.let {
+                    Text(foundByForm(it), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline)
+                }
             }
             HorizontalDivider()
         }
@@ -154,28 +200,145 @@ private fun UpdateLine(update: UpdateState) {
     Text(text, Modifier.padding(vertical = 4.dp), color = color, style = MaterialTheme.typography.bodySmall)
 }
 
+/** Под одним написанием бывает несколько самостоятельных слов — показываются все. */
 @Composable
-private fun Cards(cards: List<WordCard>) {
+private fun Cards(card: OpenCard, labels: FormLabels, onChooseLabels: (FormLabels) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (card in cards) {
-            item {
-                Text("${card.headword}  ${card.headwordLatin}  ${card.grammar.joinToString(" ")}",
-                    style = MaterialTheme.typography.headlineSmall)
+        card.words.forEachIndexed { index, word ->
+            item { WordHead(word, if (card.words.size > 1) HOMONYM_NUMBER.getOrNull(index) else null) }
+            reviewWarning(word)?.let { warning ->
+                item { Text(warning, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall) }
             }
-            items(card.senses) { sense ->
-                Column {
-                    Text("${sense.number ?: "•"} ${sense.translations.joinToString(", ")}")
-                    sense.examples.forEach { Text("${it.serbian} — ${it.russian}", style = MaterialTheme.typography.bodySmall) }
+            if (word.senses.isEmpty()) {
+                item { Text("У этой статьи пока нет разобранных значений.") }
+            }
+            itemsIndexed(word.senses) { number, sense -> SenseBody(sense, number, word.senses.size > 1) }
+            if (word.forms.isNotEmpty()) {
+                item { FormsHead(labels, onChooseLabels) }
+                items(word.forms) { FormLine(it, labels) }
+            }
+            if (word.idioms.isNotEmpty()) {
+                item { SectionTitle("Устойчивые обороты") }
+                items(word.idioms) { Phrase(it) }
+            }
+            if (word.roots.isNotEmpty()) {
+                item { SectionTitle("Связь с корнями") }
+                items(word.roots) { root ->
+                    Text("${rootName(root.kind)}: ${root.value}${root.note?.let { " — $it" }.orEmpty()}",
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
-            items(card.idioms) { Text("◊ ${it.serbian} — ${it.russian}", style = MaterialTheme.typography.bodySmall) }
-            items(card.forms) { Text("${it.grammar ?: ""}  ${it.form}", style = MaterialTheme.typography.bodySmall) }
-            items(card.roots) { Text("${it.kind}: ${it.value}", style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
 
+@Composable
+private fun WordHead(word: WordCard, homonymNumber: String?) {
+    val marks = word.grammar + listOfNotNull(
+        partOfSpeechName(word.partOfSpeech).ifEmpty { null }, statusNote(word.status))
+    Column {
+        homonymNumber?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        Text("${accented(word.headword)}  ${accented(word.headwordLatin)}",
+            style = MaterialTheme.typography.headlineSmall)
+        if (marks.isNotEmpty()) {
+            Text(marks.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+/** Номер значения показывается, только когда значений больше одного. */
+@Composable
+private fun SenseBody(sense: Sense, index: Int, numbered: Boolean) {
+    Column {
+        val prefix = if (numbered) "${sense.number ?: index + 1}. " else ""
+        Text(prefix + sense.translations.joinToString(", ").ifEmpty { "—" })
+        sense.examples.forEach { Phrase(it) }
+    }
+}
+
+@Composable
+private fun Phrase(example: Example) {
+    Text("${accented(example.serbian)} — ${example.russian}", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun SectionTitle(title: String) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+}
+
+/** Подпись падежей выбирается там, где падежи и подписаны, а не в отдельных настройках. */
+@Composable
+private fun FormsHead(labels: FormLabels, onChoose: (FormLabels) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SectionTitle("Словоформы")
+        TextButton(onClick = { open = true }) { Text("падежи: ${labels.title}") }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            FormLabels.entries.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(choice.title) },
+                    onClick = {
+                        onChoose(choice)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Форма с пометой и, если ударение не из словаря, с его источником. У формы, полученной
+ * правилом, ударения нет вовсе — сказано об этом пометкой «по правилу», а не пустым местом.
+ */
+@Composable
+private fun FormLine(form: WordForm, labels: FormLabels) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(formLabel(form.grammar, labels), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline)
+        Text(accented(form.form), style = MaterialTheme.typography.bodyMedium)
+        accentNote(form)?.let { AccentSource(it) }
+        if (form.rule != null) {
+            Text("по правилу", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+/** Источник ударения — ссылкой на саму статью: это условие лицензии викисловаря и HJP. */
+@Composable
+private fun AccentSource(note: AccentNote) {
+    val context = LocalContext.current
+    val url = note.url
+    if (url == null) {
+        Text(note.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+    } else {
+        Text(note.name, Modifier.clickable { openArticle(context, url) },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+            textDecoration = TextDecoration.Underline)
+    }
+}
+
+private fun openArticle(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "Открыть статью нечем: браузера на устройстве нет", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/**
+ * Ударения в словаре стоят комбинируемыми знаками. Нормальная форма NFC собирает их с буквой,
+ * с которой они стоят: у латинской записи для этого есть готовые символы, и с ними отрисовка
+ * надёжнее.
+ */
+private fun accented(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC)
+
 private fun megabytes(bytes: Long) = String.format(Locale.ROOT, "%.1f МБ", bytes / 1_000_000.0)
+
+private val HOMONYM_NUMBER = listOf("I", "II", "III", "IV", "V", "VI")
 
 // Раздачи APK ещё нет (docs/plan.md, «Ключ подписи release-APK в vault, APK на сайте»),
 // поэтому адрес — текстом, а не ссылкой: открывать пока нечего.

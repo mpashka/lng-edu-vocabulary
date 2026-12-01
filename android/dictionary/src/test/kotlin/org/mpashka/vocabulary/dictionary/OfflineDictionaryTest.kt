@@ -39,7 +39,11 @@ class OfflineDictionaryTest {
 
     @Test
     fun russianTranslationIsMatchedAsSubstring() = withDictionary { dictionary ->
-        assertEquals(listOf("кућа"), dictionary.search("лищ", 10).map { it.headwordPlain })
+        val found = dictionary.search("лищ", 10)
+
+        assertEquals(listOf("кућа"), found.map { it.headwordPlain })
+        // Нашлось по переводу — объяснять в списке нечего, указателя формы нет.
+        assertEquals(null, found.single().matchedForm)
     }
 
     @Test

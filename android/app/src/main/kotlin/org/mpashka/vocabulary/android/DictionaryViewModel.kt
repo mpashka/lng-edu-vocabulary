@@ -2,6 +2,7 @@ package org.mpashka.vocabulary.android
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import kotlinx.coroutines.CancellationException
@@ -12,14 +13,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mpashka.vocabulary.dictionary.DictionaryBusyException
+import org.mpashka.vocabulary.dictionary.FormLabels
 import org.mpashka.vocabulary.dictionary.update.UpdatePlan
 import java.io.IOException
 
 /** @tag:android */
-class DictionaryViewModel(application: Application) : AndroidViewModel(application) {
+class DictionaryViewModel(application: Application, private val savedState: SavedStateHandle) :
+    AndroidViewModel(application) {
+
     private val repository = (application as VocabularyApplication).dictionary
+    private val settings = (application as VocabularyApplication).settings
     private val state = MutableStateFlow<Screen>(Screen.Loading)
     val screen: StateFlow<Screen> = state
+    val formLabels: StateFlow<FormLabels> = settings.formLabels
     private var searchJob: Job? = null
 
     init {
@@ -27,13 +33,20 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
             if (repository.installed() == null) {
                 offerDownload()
             } else {
-                state.value = Screen.Search("", emptyList(), null)
+                openRemembered()
             }
         }
         viewModelScope.launch {
             DictionaryUpdates.observeUpdates(application).collect(::onUpdate)
         }
+        // Запоминает сам показанный экран: иначе очередное место, меняющее запрос или карточку,
+        // забыло бы сохранить набранное.
+        viewModelScope.launch {
+            state.collect { screen -> screen.remember()?.let(::remember) }
+        }
     }
+
+    fun chooseFormLabels(choice: FormLabels) = settings.chooseFormLabels(choice)
 
     fun download() {
         // Работа встаёт в очередь и ждёт сети — говорить «скачиваю» до её запуска нельзя.
@@ -52,24 +65,46 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun search(query: String) {
+    fun search(query: String) = searchAgain(query, cardId = null)
+
+    fun open(id: Long) {
+        viewModelScope.launch {
+            readingDictionary {
+                val words = repository.lookupById(id)
+                changeSearch { it.copy(card = OpenCard(id, words)) }
+            }
+        }
+    }
+
+    /**
+     * Поиск по базе; [cardId] — статья, которая после него должна остаться открытой. Один поиск
+     * в работе: набранное дальше отменяет прежний.
+     */
+    private fun searchAgain(query: String, cardId: Long?) {
         changeSearch { it.copy(query = query) }
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             readingDictionary {
                 val found = repository.search(query)
-                changeSearch { it.copy(query = query, found = found, card = null) }
+                val card = cardId?.let { OpenCard(it, repository.lookupById(it)) }
+                changeSearch { it.copy(query = query, found = found, card = card) }
             }
         }
     }
 
-    fun open(id: Long) {
-        viewModelScope.launch {
-            readingDictionary {
-                val card = repository.lookupById(id)
-                changeSearch { it.copy(card = card) }
-            }
-        }
+    /** Приложение вернулось после пересоздания окна или остановки процесса: запрос и статья те же. */
+    private fun openRemembered() {
+        val memory = remembered()
+        state.value = memory.screen()
+        memory?.let { searchAgain(it.query, it.cardId) }
+    }
+
+    private fun remembered(): SearchMemory? =
+        savedState.get<String>(KEY_QUERY)?.let { SearchMemory(it, savedState[KEY_CARD]) }
+
+    private fun remember(memory: SearchMemory) {
+        savedState[KEY_QUERY] = memory.query
+        savedState[KEY_CARD] = memory.cardId
     }
 
     /**
@@ -120,13 +155,14 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
         val update = toUpdateState(work)
         val before = state.value
         val installed = update == UpdateState.Done && repository.installed() != null
-        val screen = before.withUpdate(update, installed)
+        val screen = before.withUpdate(update, installed, remembered())
         state.value = screen
         when {
             screen is Screen.NoDictionary && update is UpdateState.Failed -> offerDownload(update.message)
             // Поиск, не прошедший из-за обновления, повторяется сам: человек не должен
-            // набирать запрос заново.
-            screen is Screen.Search && heldDictionary(before) && !heldDictionary(screen) -> search(screen.query)
+            // набирать запрос заново, а открытая статья остаётся открытой.
+            screen is Screen.Search && heldDictionary(before) && !heldDictionary(screen) ->
+                searchAgain(screen.query, screen.card?.id)
             else -> Unit
         }
     }
@@ -157,5 +193,10 @@ class DictionaryViewModel(application: Application) : AndroidViewModel(applicati
             message != null -> message
             else -> "Размер словаря узнать не удалось: ${cause::class.simpleName}"
         }
+    }
+
+    private companion object {
+        const val KEY_QUERY = "query"
+        const val KEY_CARD = "card"
     }
 }
