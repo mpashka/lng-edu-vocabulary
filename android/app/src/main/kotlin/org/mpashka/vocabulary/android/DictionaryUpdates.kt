@@ -64,7 +64,7 @@ object DictionaryUpdates {
      * Обе работы обновления: интерфейсу интересна идущая, а если такой нет — кончившаяся.
      * Работа по расписанию между запусками стоит в очереди (`ENQUEUED`) и об этом говорить
      * нечего, а кончиться она не может — это и отделяет её от работы по кнопке. Почему не
-     * может даже после `Result.failure` — android/index.md, «Обновление, пока словарём
+     * может даже после `Result.failure` — android/README.md, «Обновление, пока словарём
      * пользуются».
      */
     fun observeUpdates(context: Context): Flow<WorkInfo?> =
@@ -102,7 +102,7 @@ class DictionaryUpdateWorker(context: Context, parameters: WorkerParameters) : C
             // Работа, упавшая исключением, не оставляет человеку ни слова о причине. Причину
             // пишет в каталог словаря сам DictionaryUpdater — в выходных данных работы её нет:
             // у работы по расписанию их никто не увидит (WorkManager их не сохраняет, см.
-            // android/index.md).
+            // android/README.md).
             Result.failure()
         }
     }

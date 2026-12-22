@@ -15,7 +15,7 @@ tags: "@tag:meta"
 
 | Тэг | Концепт | Где живёт |
 |---|---|---|
-| `@tag:meta` | Служебные страницы репозитория: индексы, реестр тэгов, соглашения | `docs/*/index.md` |
+| `@tag:meta` | Служебные страницы репозитория: индексы, реестр тэгов, соглашения | `docs/*/index.md`, [testing/levels.md](testing/levels.md) |
 | `@tag:plan` | План работ и его отметки о выполнении | [plan.md](plan.md) |
 | `@tag:source-db` | Исходная sqlite-база словаря и её формат | [implementation/source-db.md](implementation/source-db.md), `importer/SourceReader` |
 | `@tag:markup` | Разбор собственной разметки `$TAG#` из поля `xml` исходной базы | `core/MarkupParser`, `core/EntryParser` |
@@ -27,7 +27,7 @@ tags: "@tag:meta"
 | `@tag:hjp` | Hrvatski jezični portal как источник ударения: разбор ответа, выверенный список, запись в базу | [implementation/sources.md](implementation/sources.md), `importer/HjpAccents`, `V5__hjp_source.sql` |
 | `@tag:lesson-findings` | Находки уроков сербского: выверенные ударения словоформ и связи с языками, формат файла и приём в базу | [implementation/sources.md](implementation/sources.md), `importer/LessonFindings`, `importer/src/main/resources/lesson-*.tsv` |
 | `@tag:dump` | Выгрузка словаря для телефона: файл SQLite, файл разницы с прошлой версией, описание выгрузок | [specification/dump.md](specification/dump.md), [implementation/dump.md](implementation/dump.md), [implementation/deploy.md](implementation/deploy.md) (перенос), [testing/dump.md](testing/dump.md) (проверки), `importer/dump/`, `scripts/upload-dump.sh` |
-| `@tag:android` | Приложение словаря под Android: офлайн-поиск, карточка слова, обновление с сайта | [specification/dump.md](specification/dump.md) (обновление), [specification/ui.md](specification/ui.md) (раздел «Оболочка телефона»), [testing/dump.md](testing/dump.md) (проверки), [../android/index.md](../android/index.md) |
+| `@tag:android` | Приложение словаря под Android: офлайн-поиск, карточка слова, обновление с сайта | [specification/dump.md](specification/dump.md) (обновление), [specification/ui.md](specification/ui.md) (раздел «Оболочка телефона»), [testing/dump.md](testing/dump.md) (проверки), [../android/README.md](../android/README.md) |
 | `@tag:text-coverage` | Прогон живого сербского текста через словарь: подготовка текста, доля найденного, разбор ненайденного по причинам | [testing/text-coverage.md](testing/text-coverage.md), `importer/TextCoverageReport`, `scripts/extract-texts.py` |
 | `@tag:import` | Конвертация исходной базы в целевую | `importer/`, [testing/rules-reports.md](testing/rules-reports.md) |
 | `@tag:llm` | Пополнение словаря через LLM | [implementation/llm.md](implementation/llm.md), `importer/llm` (клиент Chat Completions), `importer/RootReferenceRun` (прогон по набору для сверки), `llm-providers.properties` |
@@ -46,7 +46,8 @@ Slug'и — строчные, в kebab-case (`[a-z0-9-]+`), при желани�
 `@tag:<slug>` ставится и в коде, и в документации.
 
 - **Документация** (`.md`): в **YAML front matter** в самом верху файла, поле `tags`
-  со списком токенов через пробел; для директории — во front matter её `index.md`.
+  со списком токенов через пробел; для директории — во front matter её `index.md`,
+  и те же тэги стоят у страницы каталога (`README.md`), где лежит само описание.
   Тэг, относящийся только к одному разделу, можно поставить строкой `@tag:<slug>`
   в теле рядом с этим разделом.
 
@@ -66,6 +67,14 @@ Slug'и — строчные, в kebab-case (`[a-z0-9-]+`), при желани�
 Страница относится ровно к одному из трёх деревьев: `specification/` (как словарь
 выглядит снаружи), `implementation/` (как устроен внутри), `testing/` (как проверяется).
 Рабочие файлы задач — `requests/<задача>/`.
+
+🚨 **`index.md` — только оглавление каталога**: front matter с тэгами, ссылка на родителя,
+описание в 2–3 строки и по строке на каждый файл и подкаталог — и ничего больше. Само
+описание каталога живёт на его странице: у модуля кода это `README.md`
+([core](../core/README.md), [backend](../backend/README.md), [importer](../importer/README.md),
+[frontend](../frontend/README.md), [android](../android/README.md)), в деревьях `docs/` —
+отдельная страница по смыслу ([testing/levels.md](testing/levels.md)). Таблица, блок кода и
+разделы `##` в оглавлении — признак того, что текст пора вынести на страницу.
 
 ## Поиск
 

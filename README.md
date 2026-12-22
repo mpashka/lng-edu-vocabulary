@@ -15,6 +15,17 @@
 - План работ — [docs/plan.md](docs/plan.md)
 - Инструкции для ИИ-агента — [AGENTS.md](AGENTS.md)
 
+## Модули
+
+- [core/](core/README.md) — модель словаря, разбор разметки, правила частей речи
+  и словоформ
+- [importer/](importer/README.md) — конвертация исходной базы в целевую, пополнение из
+  внешних источников, выгрузка для телефона и отчёты о качестве правил
+- [backend/](backend/README.md) — Spring Boot: REST API, поиск
+- [frontend/](frontend/README.md) — веб-оболочка на Vue
+- [android/](android/README.md) — приложение Android: поиск без сети, обновление
+  базы с сайта
+
 ## Что нужно на машине
 
 Java 25 (`/opt/java/jdk-25`), Node.js 22, PostgreSQL 18 на порту 5432. Gradle отдельно
@@ -82,12 +93,12 @@ cd frontend && npm install && npm run dev   # http://localhost:8181
 ## Проверка
 
 ```bash
-./gradlew build                     # сборка и 77 тестов ядра
+./gradlew build                     # сборка, 143 теста ядра и 46 тестов конвертера
 ./gradlew :importer:run             # прогон правил части речи на всей исходной базе
 cd frontend && npm test             # преобразование кириллицы в латиницу
 ```
 
-Что чем проверяется — [docs/testing/index.md](docs/testing/index.md).
+Что чем проверяется — [docs/testing/levels.md](docs/testing/levels.md).
 
 ## Приложение Android
 
@@ -108,7 +119,7 @@ cfg secret run vocabulary-android -- env JAVA_HOME=/opt/java/jdk-21 ./gradlew :a
 Ключ подписи лежит в `~/Projects/home/secrets/vocabulary.yml` (`ansible-vault`), выдача —
 рецепт `vocabulary-android` в `configs @/services/secret-env.yml`. Файл хранилища Gradle
 раскладывает в `android/app/build/signing/` правами только владельцу и убирает сразу после
-упаковки — устройство в [android/index.md](android/index.md), раздел «Ключ подписи — только
+упаковки — устройство в [android/README.md](android/README.md), раздел «Ключ подписи — только
 на время подписи». Без переменных окружения
 `assembleRelease` собирает **неподписанный** APK, а не падает. 🚨 Сертификат релиза не тот, что
 у отладочной сборки: отладочное приложение с устройства перед установкой релизного надо удалить.
@@ -116,7 +127,7 @@ cfg secret run vocabulary-android -- env JAVA_HOME=/opt/java/jdk-21 ./gradlew :a
 Базы в APK нет: при первом запуске телефон скачивает её с сайта, потом обновляется разницей
 или целиком. Описание выгрузок — <https://recnik.srpski.pasha-home.ru/android-dump/manifest.json>,
 договор с телефоном — [docs/specification/dump.md](docs/specification/dump.md), устройство
-приложения — [android/index.md](android/index.md).
+приложения — [android/README.md](android/README.md).
 
 Новая выгрузка собирается на ноутбуке из локальной базы и переносится на сервер:
 

@@ -26,6 +26,9 @@
 - [docs/testing/](docs/testing/index.md) — как проверяется: тесты ядра и прогоны правил
   на всей исходной базе
 - [docs/requests/](docs/requests/) — исходные постановки задач от пользователя
+- Страницы модулей кода — `README.md` каталога: [core](core/README.md),
+  [importer](importer/README.md), [backend](backend/README.md),
+  [frontend](frontend/README.md), [android](android/README.md)
 
 ## Исходные данные
 
@@ -65,3 +68,7 @@ sqlite3.connect('file:/home/ya-pashka/Documents/Srpski/Recnik/srb_rus_apk/srbbas
   общих**; отход записывается там, с причиной.
 - **Документация** — по [llm-wiki-tags](https://github.com/mpashka/llm-wiki-tags); реестр тэгов —
   [docs/tags.md](docs/tags.md).
+- 🚨 **`index.md` — только оглавление каталога**: front matter с тэгами, ссылка на родителя,
+  описание в 2–3 строки и по строке на каждый файл и подкаталог. Описание каталога живёт на
+  его странице — `README.md` у модуля кода, отдельная страница по смыслу в `docs/`. Правило
+  целиком — [docs/tags.md](docs/tags.md), «Раскладка документации».

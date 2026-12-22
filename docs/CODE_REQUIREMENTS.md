@@ -9,12 +9,12 @@ tags: "@tag:meta"
 
 - **Правила проверяются на выборке.** Любой набор правил (часть речи, словоформы)
   сопровождается прогоном на выборке из исходной базы и оценкой точности —
-  [testing/](testing/index.md).
+  [testing/levels.md](testing/levels.md).
 - **Никакой привязки к одному поставщику моделей.** Начинаем с Yandex, но обращения к
   модели идут через собственный интерфейс, а поставщик выбирается настройкой —
   [implementation/llm.md](implementation/llm.md).
 - 🚨 **В `core` нет API новее Android 26.** Эти исходники собираются и для телефона
-  ([../android/index.md](../android/index.md)), поэтому `List.getFirst`, `Matcher.results`,
+  ([../android/README.md](../android/README.md)), поэтому `List.getFirst`, `Matcher.results`,
   `HexFormat` и прочее новое в них не живёт. Памяткой это не держится — ловит `:core:check`
   корневой сборки: уровень выпуска Java 17 отсекает поздние выпуски на компиляции, а
   animalsniffer с сигнатурой `gummy-bears-api-26:coreLib2` — то, чего нет на телефоне. Причина

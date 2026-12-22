@@ -7,7 +7,7 @@ tags: "@tag:dump @tag:android"
 Родительский индекс: [index.md](index.md) · Что обещано телефону —
 [../specification/dump.md](../specification/dump.md), как собирается —
 [../implementation/dump.md](../implementation/dump.md), приложение —
-[../../android/index.md](../../android/index.md)
+[../../android/README.md](../../android/README.md)
 
 У договора две стороны, и каждая проверяется своим набором: сторона сайта — тесты
 `importer`, сторона телефона — тесты на JVM в `android/dictionary/` и `android/app/`. В сеть
@@ -211,7 +211,7 @@ SavedStateHandle)` он ищет по сигнатуре. Пропади эта 
 кириллица, латиница, словоформа, перевод подстрокой — и без указателя формы, потому что
 объяснять нечего, переводы в списке найденного, парадигма в карточке, неизвестный `id`) —
 разбор отличий от сайта в
-[../../android/index.md](../../android/index.md), «Поиск на телефоне».
+[../../android/README.md](../../android/README.md), «Поиск на телефоне».
 
 ## Что проверяется руками
 
@@ -233,7 +233,7 @@ curl -sS -r 100-199 -D - -o /dev/null "$base/dict-0001.sqlite.gz"    # 206, 100 
 ### На устройстве — ещё не проходило
 
 Устройство — Lenovo Tab P12 (Android 15), подключено по `adb`
-([../../android/index.md](../../android/index.md)). Порядок проверки:
+([../../android/README.md](../../android/README.md)). Порядок проверки:
 
 1. поставить debug-APK: `cd android && JAVA_HOME=/opt/java/jdk-21 ./gradlew :app:assembleDebug`,
    затем `adb install -r app/build/outputs/apk/debug/app-debug.apk`;

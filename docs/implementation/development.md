@@ -35,8 +35,10 @@ Java 25 — `/opt/java/jdk-25`, она же по умолчанию в `PATH`. �
 | `importer` | Конвертация исходной sqlite-базы в целевую Postgres |
 | `backend` | Spring Boot: поиск по словоформам, REST API, пополнение через LLM |
 
-У каждого модуля свой `index.md`: [core](../../core/index.md), [importer](../../importer/index.md),
-[backend](../../backend/index.md), [frontend](../../frontend/index.md).
+У каждого модуля своя страница `README.md` и оглавление каталога `index.md`:
+[core](../../core/README.md), [importer](../../importer/README.md),
+[backend](../../backend/README.md), [frontend](../../frontend/README.md),
+[android](../../android/README.md).
 
 ## Запуск словаря
 

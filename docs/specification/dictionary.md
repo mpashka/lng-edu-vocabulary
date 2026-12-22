@@ -48,4 +48,4 @@ tags: "@tag:accent @tag:word-forms @tag:word-roots @tag:part-of-speech @tag:llm"
 Unicode (U+0300, U+0301, U+030F, U+0311, U+0304), латиница выводится из кириллицы
 преобразованием. Обратное направление неоднозначно (`nj` — это и `њ`, и `нј`), поэтому
 источником латиница быть не может. Требования к шрифту и отрисовке — в
-[../../frontend/index.md](../../frontend/index.md), раздел «Про ударения».
+[../../frontend/README.md](../../frontend/README.md), раздел «Про ударения».

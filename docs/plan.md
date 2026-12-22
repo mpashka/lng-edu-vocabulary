@@ -18,7 +18,10 @@ tags: "@tag:plan"
 - [x] Правила ux-principles — канон `ai/ux/rules` к поводу (копии сняты, ad-282);
       продуктовый слой — [specification/ui.md](specification/ui.md) со сценариями и счётом шагов
 - [x] Раскладка документации: `specification/` (взгляд снаружи), `implementation/` (взгляд внутрь),
-      `testing/` (как проверяется), `requests/` (задачи); `index.md` у каждого модуля кода
+      `testing/` (как проверяется), `requests/` (задачи); страница у каждого модуля кода
+- [x] `index.md` — только оглавление каталога (lev-684, 22.12.2026): описание модуля уехало в
+      `README.md` каталога, уровни проверки — в [testing/levels.md](testing/levels.md), перечень
+      модулей — в корневой `README.md`
 - [x] `AGENTS.md` — инструкции для ИИ-агента
 - [x] `CLAUDE.md` — ссылка на `AGENTS.md`
 - [x] Этот план работ
@@ -255,7 +258,7 @@ tags: "@tag:plan"
 ## Этап 12. Нативное приложение
 
 Начато с Android — задача [android-offline](requests/android-offline/plan.md) (`lev-427`,
-ветка `lev-427`, в основную ещё не влита). Устройство — [../android/index.md](../android/index.md).
+ветка `lev-427`, в основную ещё не влита). Устройство — [../android/README.md](../android/README.md).
 База на телефон приходит выгрузкой с сайта — [этап 21](#этап-21-выгрузка-словаря-для-телефона).
 
 - [x] Стек: Kotlin + Compose, SQLite через `androidx.sqlite` (`BundledSQLiteDriver`) сырым SQL,
